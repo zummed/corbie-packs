@@ -29,9 +29,7 @@ Start a project
       Wrote these starting files:
 
         .corbieignore
-        .mcp.json
         AGENTS.md
-        CLAUDE.md
         answers.yaml
         ballot.yaml
         conversation.yaml
@@ -138,14 +136,11 @@ What a project holds
   agents/             the agent at agents/assistant, once you add it
   toolkits/<name>/    a toolkit: toolkit.yaml, its instructions, and the machines written for its tools
   schedules/          machines that run at a time, once you add one
-  AGENTS.md           notes for a model or a person changing the project; it points at .packs/bot/AGENTS.md
-  CLAUDE.md           makes Claude Code read AGENTS.md
-  .mcp.json           starts corbie mcp for a model
+  AGENTS.md           the pages to read before changing the project, and the project's notes
   .packs/             the packs; corbie add rewrites a pack's directory, so change nothing there
 
 A `*.yaml` that `.corbieignore` does not list has a location, `/my-bot/` and
-its path without `.yaml`, as `/my-bot/agents/assistant`. A model reads
-`.packs/bot/AGENTS.md` before it changes the project. Keep `.packs/` in git.
+its path without `.yaml`, as `/my-bot/agents/assistant`. Keep `.packs/` in git.
 
 Add an agent
 ------------
@@ -295,15 +290,34 @@ Common changes
 With a model
 ------------
 
-The packs need no model to run, and a model can change the project for you. A
-project's `.mcp.json` starts `corbie mcp --allow test` for a model that reads
-it, such as Claude Code, which asks once before it starts it. Start it in the
-project, and ask for what the bot should do.
+The packs need no model to run, and a model can change the project for you.
+Connect it to Corbie as `corbie manual first-machine` says, with
+`corbie mcp --allow test`, start it in the project, and ask for what the bot
+should do. The project's `AGENTS.md` tells it to read Corbie's manual and
+these pages.
 
-The project's `AGENTS.md` names `.packs/bot/AGENTS.md`, which tells the model
-how a project is changed and which pages to read. The model checks what it
-writes with `corbie test`, and gives you the commands that start the bot. A
-model does not run `corbie add`: you do.
+A model that changes the project:
+
+1. Reads this page, `.packs/bot/pages/bot-design.txt`, the project's files and the notes in its `AGENTS.md`.
+2. Reads `corbie manual definitions`, `agent`, `scripts` and `permissions`, and the page of each machine type and plugin it uses, so it guesses no field.
+3. In a new project, asks you who the bot is for and what each person may do, what it does first, who approves a tool that changes something and where, and which model the agent uses and the secret that holds its key.
+4. Writes the files, each change as Common changes above gives it, and runs each script that needs no secret with `corbie test`, then `corbie test .`.
+5. Tells you each file it added or changed and why, what each job is allowed, who each toolkit is offered to, and the commands that set the secrets and submit the project.
+
+A model does not run `corbie add` or `corbie run submit .`: you do. What it
+writes follows the pages and these rules:
+
+- A scope is named `<toolkit>:<what>`, as `orders:read` and `orders:approve`.
+- A tool that changes something has `approve: true`, and a `call:` has an `input:` that fixes what the model must not choose.
+- For people with no email, the approval's `asker:` is `"${input.asker.email || input.messages[0].service + ':' + input.messages[0].user}"`, so nobody approves their own request.
+- A script does the one job that names it, and never chooses its work from an input field such as `do`.
+- A script's lines are at most 100 characters, and its functions about 20 lines, each with a one-line comment. Code two scripts share is a library both jobs list in `files:`, as in `.packs/telegram/`.
+- A step that can fail or be tried again alone, that a person looks for in the record, or that needs other permissions is a stage or a state, not code in a script.
+- An expression reads a value and picks one, and a script computes, so a long expression goes in a script.
+- Each job's `allow:` lists only what the job needs.
+- The model never asks for a secret's value or writes one in a file. It gives you `corbie client secret set <NAME> --at /my-bot/<location>`, at the machine that uses the secret or its toolkit's directory.
+- What a later reader needs that the files do not say, such as what a toolkit is for, is a line under Notes in `AGENTS.md`.
+- When `corbie add` names your files that are not as a pack starts them, the model compares each with the pack's `starter/` file you give it, tells you what each difference does, and changes nothing until you choose.
 
 The Slack app
 -------------
@@ -402,3 +416,4 @@ Reference
   corbie manual agent                 an agent's tools, toolkits and when:
   corbie manual toolkit               a toolkit's fields, and its tools
   corbie manual schedules             a machine that runs at a time
+  corbie manual first-machine         connecting a model to Corbie with corbie mcp

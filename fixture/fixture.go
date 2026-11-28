@@ -99,19 +99,10 @@ func Differ(dir, bot string) ([]string, error) {
 // its summary.
 func Pages() []manual.Page {
 	var out []manual.Page
-	for _, name := range []string{"bot", "bot-project", "bot-design"} {
-		text, _ := os.ReadFile(pagePath(name))
+	for _, name := range []string{"bot-project", "bot-design"} {
+		text, _ := os.ReadFile(filepath.Join(Root(), Bot, "pages", name+".txt"))
 		summary, _, _ := strings.Cut(string(text), "\n")
 		out = append(out, manual.Page{Name: name, Group: "Packs", Summary: summary, Text: string(text)})
 	}
 	return out
-}
-
-// pagePath gives the file of a page: the page bot is the pack's AGENTS.md,
-// which a model is told.
-func pagePath(name string) string {
-	if name == "bot" {
-		return filepath.Join(Root(), Bot, "AGENTS.md")
-	}
-	return filepath.Join(Root(), Bot, "pages", name+".txt")
 }

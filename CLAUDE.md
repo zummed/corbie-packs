@@ -4,7 +4,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 
 ## Where to start
 
-- `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person uses it. `bot/AGENTS.md` is what a model is told. `README.md` is the front page on GitHub.
+- `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person or a model makes and changes a project. `README.md` is the front page on GitHub.
 - `slack/`, `telegram/`, `gitlab/`, `jira/`: a service's pack, its listener and calls. `shared/`: the pack of scripts the others use, which `corbie add` writes with a pack whose files name `.packs/shared/`.
 - `<pack>/starter/`: a pack's starting files, a project's first files, which hold no agent and no toolkit. `BOT` in a path or a text there is the bot's name, which `corbie add --set BOT=<name>` writes, and `<service>/starter/BOT/<service>/` holds a service's router and placed calls.
 - `fixture/fixture.go`: what the tests use to make a project from the packs.

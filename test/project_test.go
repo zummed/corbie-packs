@@ -1,6 +1,7 @@
 package test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
+	"github.com/zummed/corbie/client/cli"
 	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
 )
@@ -418,7 +420,7 @@ func TestInitWritesTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		".corbieignore", ".mcp.json", "AGENTS.md", "CLAUDE.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
+		".corbieignore", "AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
 		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml",
 		"grouse/gitlab/chat/show/ask.yaml", "grouse/gitlab/chat/show/close.yaml", "grouse/gitlab/chat/show/tell.yaml",
 		"grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
@@ -457,7 +459,7 @@ func TestNoModelInWhatAPackWrites(t *testing.T) {
 			if err == nil && d.IsDir() && d.Name() == "pages" {
 				return fs.SkipDir
 			}
-			if err != nil || d.IsDir() || d.Name() == "AGENTS.md" {
+			if err != nil || d.IsDir() {
 				return err
 			}
 			text, err := os.ReadFile(name)
@@ -516,8 +518,8 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 			t.Errorf("%s, a starting file the person removed, came back", name)
 		}
 	}
-	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/AGENTS.md")); !strings.HasPrefix(string(got), "Bot: ") {
-		t.Errorf(".packs/bot/AGENTS.md is %q, and not the page bot", got)
+	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/pages/bot-project.txt")); !strings.HasPrefix(string(got), "Bot project: ") {
+		t.Errorf(".packs/bot/pages/bot-project.txt is %q, and not the page bot-project", got)
 	}
 	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{".corbieignore", "grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
 		t.Errorf("the files not as the packs start them are %v, %v", differ, err)
@@ -527,6 +529,26 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(stale); err == nil {
 		t.Error("a file the pack no longer holds stayed in .packs")
+	}
+}
+
+// corbie add in a project that holds its own AGENTS.md leaves that file as it
+// is, and names it as not as the pack starts it.
+func TestAddKeepsTheProjectsOwnAgentsFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "project")
+	mine := "# My notes\n"
+	write(t, dir, map[string]string{"AGENTS.md": mine})
+	var out, said bytes.Buffer
+	args := []string{"add", filepath.Join(fixture.Root(), fixture.Bot), "--set", "BOT=" + bot, "--in", dir}
+	if status := cli.Run(context.Background(), args, strings.NewReader(""), &out, &said); status != 0 {
+		t.Fatalf("corbie add ended %d:\n%s%s", status, out.String(), said.String())
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != mine {
+		t.Errorf("AGENTS.md is now %q", got)
+	}
+	wrote, differ, _ := strings.Cut(out.String(), "These of your files are not as the pack starts them")
+	if strings.Contains(wrote, "  AGENTS.md\n") || !strings.Contains(differ, "\n  AGENTS.md\n") {
+		t.Errorf("corbie add printed:\n%s", out.String())
 	}
 }
 

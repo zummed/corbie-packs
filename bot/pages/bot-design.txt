@@ -149,7 +149,7 @@ below but those under `<bot>/<service>/`, which that service's pack starts.
   <bot>/slack/assistant/status.yaml  include: .packs/slack/assistant/status.yaml
   <bot>/telegram/chat/status.yaml    include: .packs/telegram/chat/status.yaml
   <bot>/<service>/files/get.yaml     include: .packs/<service>/files/get.yaml
-  AGENTS.md, CLAUDE.md, .mcp.json    for a model that changes the project
+  AGENTS.md                          the pages to read before changing the project, and its notes
 
 `corbie add` rewrites a pack's directory under `.packs/` whole. A project
 holds the packs it added, and `bot` and `shared` with any of them, since the
@@ -177,7 +177,6 @@ others' files name them.
   .packs/bot/answers.yaml                the run for each question that answers.yaml places
   .packs/bot/filters/                    words.yaml and words.js, a filter; model.yaml, included by an agent that is one
   .packs/shared/                         the scripts and data the conversation and the services share, and press.yaml
-  .packs/bot/AGENTS.md                   what a model is told
   .packs/bot/pages/                      this page, and bot-project.txt
 
 A router and its listener
