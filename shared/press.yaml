@@ -15,17 +15,22 @@ stages:
   who:
     job:
       call: { at: "${input.lookup}" }
-      input: { service: "${input.answer.service || ''}", user: "${input.answer.user || ''}", name: "${input.answer.name || ''}", email: "${input.answer.email || ''}" }
-  # Runs when the lookup failed too, and then says the press could not be checked.
+      input:
+        service: "${input.answer.service || ''}"
+        user: "${input.answer.user || ''}"
+        name: "${input.answer.name || ''}"
+        email: "${input.answer.email || ''}"
+  # When the lookup failed, the press could not be checked, and does not count.
+  unchecked:
+    when: "${stages.who.failed}"
+    job: { script: ./unchecked.js, input: { answer: "${input.answer}" } }
   judge:
-    when: "${stages.who.failed || stages.who.output}"
     job:
       script: ./press.js
       input:
         answer: "${input.answer}"
         who: "${stages.who.output}"
-        checked: "${!stages.who.failed}"
         approvers: "${input.approvers}"
         asker: "${input.asker || ''}"
         choices: "${input.choices}"
-output: ${stages.judge.output}
+output: ${stages.unchecked.output ?? stages.judge.output}

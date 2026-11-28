@@ -97,7 +97,10 @@ states:
               files: [.packs/shared/thread.js]
               input: { history: "${input.messages[0].history || null}" }
           format:
-            job: { script: .packs/shared/format.js, input: { service: "${input.service}" } }
+            job:
+              script: .packs/shared/format.js
+              files: [.packs/shared/format.yaml]
+              input: { service: "${input.service}" }
           # Slack shows a status in a thread, and Telegram in a chat.
           status:
             when: "${input.service === 'telegram' || (input.service === 'slack' && input.in.includes('/'))}"

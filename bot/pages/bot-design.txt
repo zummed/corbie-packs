@@ -171,7 +171,7 @@ others' files name them.
   .packs/bot/ballot.yaml                 the ballot that ballot.yaml places
   .packs/bot/answers.yaml                the run for each question that answers.yaml places
   .packs/bot/filters/                    words.yaml and words.js, a filter; model.yaml, included by an agent that is one
-  .packs/shared/                         the scripts the conversation and the services share, and press.yaml
+  .packs/shared/                         the scripts and data the conversation and the services share, and press.yaml
   .packs/bot/AGENTS.md                   what a model is told
   .packs/bot/pages/                      this page, and bot-project.txt
 
