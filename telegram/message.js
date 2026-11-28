@@ -81,4 +81,11 @@ function replyTo(answers, chat) {
   return { message_id: Number(id), allow_sending_without_reply: true }
 }
 
-Object.assign(exports, { attachment, person, answer, isStart, isStop, message, entry, replyTo })
+exports.attachment = attachment
+exports.person = person
+exports.answer = answer
+exports.isStart = isStart
+exports.isStop = isStop
+exports.message = message
+exports.entry = entry
+exports.replyTo = replyTo

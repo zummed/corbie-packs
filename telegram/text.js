@@ -52,4 +52,6 @@ function parts(text) {
   return out
 }
 
-Object.assign(exports, { bytes, fit, parts })
+exports.bytes = bytes
+exports.fit = fit
+exports.parts = parts

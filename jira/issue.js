@@ -93,4 +93,11 @@ function history(issue, before, me) {
   return [{ line: name(issue.reporter) + ": " + issue.text, attachments: issue.files }, ...lines]
 }
 
-Object.assign(exports, { path, when, open, file, shared, linked, read, history })
+exports.path = path
+exports.when = when
+exports.open = open
+exports.file = file
+exports.shared = shared
+exports.linked = linked
+exports.read = read
+exports.history = history

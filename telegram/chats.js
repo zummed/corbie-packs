@@ -58,4 +58,7 @@ function put(chats, chat, history) {
   return kept
 }
 
-Object.assign(exports, { of, begun, added, put })
+exports.of = of
+exports.begun = begun
+exports.added = added
+exports.put = put

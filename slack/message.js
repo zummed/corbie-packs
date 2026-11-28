@@ -282,4 +282,8 @@ function translated(seen, envelope) {
   return said(seen, body.event) || reacted(seen, body.event) || stopped(seen, body.event)
 }
 
-Object.assign(exports, { begun, ended, translated, earlier, lines })
+exports.begun = begun
+exports.ended = ended
+exports.translated = translated
+exports.earlier = earlier
+exports.lines = lines

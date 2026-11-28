@@ -84,4 +84,8 @@ function download(a) {
   throw new Error(`Slack answered the download of ${a.name} with ${why}`)
 }
 
-Object.assign(exports, { get, post, place, at, download })
+exports.get = get
+exports.post = post
+exports.place = place
+exports.at = at
+exports.download = download

@@ -129,4 +129,5 @@ function messages(text) {
   return grouped(shown(String(text))).map(message)
 }
 
-Object.assign(exports, { fits, messages })
+exports.fits = fits
+exports.messages = messages

@@ -130,4 +130,6 @@ function comments(markdown) {
   return out
 }
 
-Object.assign(exports, { wiki, inline, comments })
+exports.wiki = wiki
+exports.inline = inline
+exports.comments = comments

@@ -42,4 +42,6 @@ function download(path, name) {
   return reply.body
 }
 
-Object.assign(exports, { call, upload, download })
+exports.call = call
+exports.upload = upload
+exports.download = download

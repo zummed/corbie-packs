@@ -79,6 +79,13 @@ function comment(call, { project, iid }, text, end = "") {
   return call("POST", `${issuePath(project, iid)}/notes`, { json: { body } })
 }
 
-Object.assign(exports, {
-  projectPath, issuePath, chatOf, attachments, brief, isPublic, asked, closed, unmarked, comment,
-})
+exports.projectPath = projectPath
+exports.issuePath = issuePath
+exports.chatOf = chatOf
+exports.attachments = attachments
+exports.brief = brief
+exports.isPublic = isPublic
+exports.asked = asked
+exports.closed = closed
+exports.unmarked = unmarked
+exports.comment = comment
