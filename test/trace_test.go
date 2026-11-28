@@ -109,7 +109,7 @@ func traceProject(t *testing.T, w *world, messages ...map[string]any) (string, *
 	dir := copyStarter(t)
 	model, address := toolModel(t, "done: told bob", openClockTell()...)
 	files := traceHelper(address, "You help alice.")
-	files[".packs/telegram/telegram.js"] = heard(messages...)
+	maps.Copy(files, standIn(heard(messages...)))
 	files["people/find.yaml"] = telegramFind
 	write(t, dir, files)
 	return dir, model
@@ -375,8 +375,7 @@ func TestNoModelFlowAgentIsFollowed(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("2", "deploy now", 12)),
-		"people/find.yaml":            telegramFind,
+		"people/find.yaml": telegramFind,
 		"agents/assistant.yaml": `
 			flow: desk
 			input: { messages: list, medium: string, format: "any?", asker: map, thread: "any?", attachments: "any?", conversation: "any?" }
@@ -391,6 +390,7 @@ func TestNoModelFlowAgentIsFollowed(t *testing.T) {
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,
 	})
+	write(t, dir, standIn(heard(from("2", "deploy now", 12))))
 	os.Remove(filepath.Join(dir, "agents/helper.yaml"))
 	os.Remove(filepath.Join(dir, "agents/team.yaml"))
 	receipt := w.syncAt(w.Client, dir, project)
@@ -471,7 +471,6 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("2", "deploy now", 12)),
 		"agents/assistant.yaml": `
 			flow: desk
 			input: { messages: list, medium: string, format: "any?", asker: map, thread: "any?", attachments: "any?", conversation: "any?" }
@@ -484,6 +483,7 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,
 	})
+	write(t, dir, standIn(heard(from("2", "deploy now", 12))))
 	w.sync(dir)
 	question := w.question(map[string]bool{})
 	desk := stubs(t, w, "desk")[0].ID
@@ -643,7 +643,7 @@ func TestMissingModelSecretIsNamed(t *testing.T) {
 	dir := copyStarter(t)
 	_, address := toolModel(t, "hi", openClockTell()...)
 	files := traceHelper(address, "You help alice.")
-	files[".packs/telegram/telegram.js"] = heard(from("1", "hello", 10))
+	maps.Copy(files, standIn(heard(from("1", "hello", 10))))
 	write(t, dir, files)
 	receipt := w.syncAt(w.Client, dir, project)
 	if !strings.Contains(fmt.Sprint(receipt.Tree.Missing), "TEST_KEY") {

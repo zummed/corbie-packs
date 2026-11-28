@@ -7,8 +7,13 @@ input: { in: string, text: string, answers: "string?" }
 stages:
   post:
     job:
-      script: .packs/telegram/telegram.js
-      files: [.packs/shared/rich.js]
-      input: { do: post, token: TELEGRAM_TOKEN, in: "${input.in}", text: "${input.text}", answers: "${input.answers || ''}" }
+      script: .packs/telegram/chat/post.js
+      files:
+        - .packs/telegram/api.js
+        - .packs/telegram/text.js
+        - .packs/telegram/message.js
+        - .packs/shared/rich.js
+      input: { in: "${input.in}", text: "${input.text}", answers: "${input.answers || ''}" }
       allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
-      restart: { limit: 2 }          # Telegram sometimes drops a connection; a resend can repeat a message, never lose one
+      # Telegram sometimes drops a connection; a resend can repeat a message, never lose one.
+      restart: { limit: 2 }

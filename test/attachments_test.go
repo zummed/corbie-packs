@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -114,7 +115,9 @@ func TestTelegramPhotoIsShownToTheModel(t *testing.T) {
 
 // Each item of an album is a message of its own, with its own caption, and
 // the text sent after it is heard once. The model is shown each photo once,
-// beside its caption, whether one turn or several answer them.
+// beside its caption, whether one turn or several answer them. A later turn's
+// thread holds the earlier captions as history, so the captions are counted
+// outside it.
 func TestTelegramAlbumItemsAreMessages(t *testing.T) {
 	tg := newTelegram(t)
 	w := newWorld(t)
@@ -146,6 +149,7 @@ func TestTelegramAlbumItemsAreMessages(t *testing.T) {
 	for _, c := range model.Calls {
 		shown += fmt.Sprint(c.Messages[len(c.Messages)-1])
 	}
+	shown = regexp.MustCompile(`(?s)<thread>.*?</thread>`).ReplaceAllString(shown, "")
 	for _, want := range []string{"before", "after", "thanks", one64, two64} {
 		if strings.Count(shown, want) != 1 {
 			t.Errorf("the model was shown %q %d times", want, strings.Count(shown, want))

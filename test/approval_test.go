@@ -55,7 +55,7 @@ func approvalProject(t *testing.T, w *world, address string) string {
 	removeListener(t, dir)
 	realAgent(t, dir, address)
 	write(t, dir, byTelegramID)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": heard()})
+	write(t, dir, standIn(heard()))
 	return dir
 }
 
@@ -250,7 +250,7 @@ func TestApprovedToolFails(t *testing.T) {
 	w := newWorld(t)
 	model, address := toolModel(t, "done", tellCarol()...)
 	dir := approvalProject(t, w, address)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": strings.Replace(heard(), `return { sent: [input.answers || ""] }`, `throw new Error("chat 3 is gone")`, 1)})
+	write(t, dir, standIn(strings.Replace(heard(), `return { sent: [input.answers || ""] }`, `throw new Error("chat 3 is gone")`, 1)))
 	w.sync(dir)
 	agent := w.start("agents/assistant.yaml", asking("tell carol hello"))
 	w.press(w.question(map[string]bool{}).ID, "1", "yes")
@@ -515,9 +515,9 @@ func TestApprovalFromAChatGetsToTheApprover(t *testing.T) {
 	_, address := toolModel(t, "told", tellCarol()...)
 	dir := approvalProject(t, w, address)
 	write(t, dir, map[string]string{
-		router("telegram"):            fixture.Starting(bot)[router("telegram")],
-		".packs/telegram/telegram.js": heard(map[string]any{"service": "telegram", "place": "dm", "chat": "2", "user": "2", "name": "Bob", "text": "tell carol hello", "answers": "2:10"}),
+		router("telegram"): fixture.Starting(bot)[router("telegram")],
 	})
+	write(t, dir, standIn(heard(map[string]any{"service": "telegram", "place": "dm", "chat": "2", "user": "2", "name": "Bob", "text": "tell carol hello", "answers": "2:10"})))
 	w.sync(dir)
 	w.kept(router("telegram"))
 	w.press(w.question(map[string]bool{}).ID, "1", "yes")
@@ -953,7 +953,7 @@ func hooksOf(agent string) string {
 func TestApprovalPlaceThatFailsLeavesTheOthersAsking(t *testing.T) {
 	w := newWorld(t)
 	dir := approvalProject(t, w, noModel)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": `if (input.do === "ask" && input.in === "9") throw new Error("chat 9 is gone")` + "\n" + heard()})
+	write(t, dir, standIn(`if (input.do === "ask" && input.in === "9") throw new Error("chat 9 is gone")`+"\n"+heard()))
 	id := twoPlaces(w, dir, "9", "1")
 	question := w.posted("1")
 	w.until("the question in chat 9 to fail", func() bool {
@@ -978,7 +978,7 @@ func TestApprovalPlaceThatFailsLeavesTheOthersAsking(t *testing.T) {
 func TestApprovalNoPlaceAskedIsNo(t *testing.T) {
 	w := newWorld(t)
 	dir := approvalProject(t, w, noModel)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": `if (input.do === "ask") throw new Error("chat " + input.in + " is gone")` + "\n" + heard()})
+	write(t, dir, standIn(`if (input.do === "ask") throw new Error("chat " + input.in + " is gone")`+"\n"+heard()))
 	id := twoPlaces(w, dir, "8", "9")
 	w.until("the approval to end", func() bool { return w.show(id).HasEnded() })
 	run := w.show(id)

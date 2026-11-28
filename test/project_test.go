@@ -28,8 +28,9 @@ const bot = "grouse"
 // router gives the path of a service's router in a test's project.
 func router(service string) string { return bot + "/" + service + "/" + bot + ".yaml" }
 
-// telegramScript stands in for telegram.js. It hears three messages from one
-// person and one from a stranger, and then fails, which rests the listener.
+// telegramScript stands in for Telegram's scripts, as standIn runs it. It
+// hears three messages from one person and one from a stranger, and then
+// fails, which rests the listener.
 const telegramScript = `
 	if (input.do === "hear") {
 	  if (input.cursor !== null) throw new Error("nothing more")
@@ -111,7 +112,7 @@ func write(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// copyStarter makes a project with a bot on Telegram, with Telegram's script
+// copyStarter makes a project with a bot on Telegram, with Telegram's scripts
 // and the agent at agents/assistant standing in for what needs a network or a
 // model.
 func copyStarter(t *testing.T) string {
@@ -121,9 +122,9 @@ func copyStarter(t *testing.T) string {
 		t.Fatal(err)
 	}
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": telegramScript,
-		"agents/assistant.yaml":       helperStub,
+		"agents/assistant.yaml": helperStub,
 	})
+	write(t, dir, standIn(telegramScript))
 	// The stand-in script uses no secret, and the test's controller holds none.
 	cut(t, filepath.Join(dir, ".packs/telegram"), `"secret:TELEGRAM_TOKEN@net:api.telegram.org"`, `net:api.telegram.org`)
 	return dir
@@ -148,8 +149,8 @@ func cut(t *testing.T, dir, text, with string) {
 	}
 }
 
-// heard stands in for telegram.js: its listener hears these once, then rests.
-// One with a question is a tap, and any other a message. A question gives the
+// heard stands in for Telegram's scripts, as standIn runs it: its listener
+// hears these once, then rests. One with a question is a tap, and any other a message. A question gives the
 // message it posted, so a close has something to close.
 func heard(events ...map[string]any) string {
 	var emits []string
@@ -619,14 +620,14 @@ func approving(t *testing.T, w *world, script string) (string, *llmstandin.Serve
 	t.Cleanup(web.Close)
 	realAgent(t, dir, web.URL)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": script,
-		"people/find.yaml":            telegramFind,
-		"people/scopes.yaml":          "alice@example.com: { name: alice, scopes: [messages] }\ncarol@example.com: { name: carol, scopes: [messages:approve] }\n",
+		"people/find.yaml":   telegramFind,
+		"people/scopes.yaml": "alice@example.com: { name: alice, scopes: [messages] }\ncarol@example.com: { name: carol, scopes: [messages:approve] }\n",
 	})
+	write(t, dir, standIn(script))
 	return dir, model
 }
 
-// oneMessage stands in for telegram.js, and hears one message.
+// oneMessage stands in for Telegram's scripts, and hears one message.
 const oneMessage = `
 	if (input.do === "hear") {
 	  if (input.cursor !== null) throw new Error("nothing more")

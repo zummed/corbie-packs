@@ -319,9 +319,9 @@ func TestRouterChoosesAConversationByWords(t *testing.T) {
 	})
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("1", "please deploy the site", 10), from("1", "how are you", 11)),
-		"agents/assistant.yaml":       modelAgent("assistant", address, "receive: [conversation, deploys]\n"),
+		"agents/assistant.yaml": modelAgent("assistant", address, "receive: [conversation, deploys]\n"),
 	})
+	write(t, dir, standIn(heard(from("1", "please deploy the site", 10), from("1", "how are you", 11))))
 	conversation := readFile(t, dir, "conversation.yaml")
 	write(t, dir, map[string]string{"deploys.yaml": strings.ReplaceAll(conversation, "statechart: conversation", "statechart: deploys")})
 	setSite(t, dir, router("telegram"), "        when: \"${!event.data.change}\"\n        send:", ""+

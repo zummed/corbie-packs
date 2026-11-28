@@ -5,7 +5,8 @@ input: { in: string, name: string, file: blob }
 stages:
   send:
     job:
-      script: .packs/telegram/telegram.js
-      input: { do: send, token: TELEGRAM_TOKEN, in: "${input.in}", name: "${input.name}", file: "${input.file}" }
+      script: .packs/telegram/files/send.js
+      files: [.packs/telegram/api.js]
+      input: { in: "${input.in}", name: "${input.name}", file: "${input.file}" }
       allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
       timeout: 5m
