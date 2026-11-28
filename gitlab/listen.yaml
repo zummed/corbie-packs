@@ -10,8 +10,9 @@
 # Its states:
 #
 #   reading   runs a round from the cursor the last round gave; the first hears nothing
-#   waiting   30 seconds, or while GitLab takes few more calls, until it takes more
-#   resting   after a round fails, 30 seconds, or as long as a 429 asks; the cursor stays
+#   waiting   30 seconds, while GitLab takes few more calls until it takes more, or
+#             after a 429, as long as GitLab asks
+#   resting   30 seconds after a round fails; the cursor stays
 #
 # The host is the value GITLAB_SITE, and the token the secret GITLAB_TOKEN.
 # `receive: []` refuses a send from any location, which could otherwise
@@ -47,5 +48,5 @@ states:
     timers: { again: "${states.reading.output.rest}" }
     on: { again: reading }
   resting:
-    timers: { again: "${/asks to wait (\\d+s)/.exec(event.data.error)?.[1] ?? '30s'}" }
+    timers: { again: 30s }
     on: { again: reading }

@@ -549,9 +549,9 @@ func TestGitLabLabelAndMilestoneChangesAreSent_UnverifiedThatGitLabMovesUpdatedA
 	}
 }
 
-// When GitLab answers 429, the round fails saying how long GitLab asks to
-// wait, and the listener asks again only once Retry-After has passed, from
-// where it stood, and loses nothing.
+// When GitLab answers 429, the round logs how long GitLab asks to wait and
+// does not fail, and the listener asks again only once Retry-After has passed,
+// from where it stood, and loses nothing.
 func TestGitLabWaitsAsGitLabAsks(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
@@ -572,8 +572,11 @@ func TestGitLabWaitsAsGitLabAsks(t *testing.T) {
 	}
 	w.set(w.now().Add(200 * time.Second))
 	w.until("the answer", func() bool { return len(gl.said()) >= 1 })
-	if !slices.ContainsFunc(failures(w), func(s string) bool { return strings.Contains(s, "429, and asks to wait 300s") }) {
-		t.Errorf("the failures are %q", failures(w))
+	if !slices.ContainsFunc(logged(w, "gitlab"), func(s string) bool { return strings.Contains(s, "429, and asks to wait 300s") }) {
+		t.Errorf("the listener logged %q", logged(w, "gitlab"))
+	}
+	if got := failures(w); len(got) != 0 {
+		t.Errorf("the failures are %q", got)
 	}
 }
 

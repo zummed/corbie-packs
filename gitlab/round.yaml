@@ -6,7 +6,9 @@
 #
 # `emit: translate` sends the listener each message and answer translate
 # emits. translate reads what strangers wrote, and holds no permission. When
-# one issue cannot be read, translate is skipped and the round fails.
+# one issue cannot be read, translate is skipped and the round fails. When
+# GitLab answers 429, changes gives only wait, as long as GitLab asks, and the
+# round skips read and translate and gives the cursor it was given, with wait as rest.
 flow: gitlab-listen-round
 description: Reads what changed on GitLab since the listener's last round.
 input: { cursor: "any?", projects: list, group: string, overhear: boolean, settle: string }
@@ -29,6 +31,7 @@ stages:
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 2m
   read:
+    when: "${!stages.changes.output.wait}"
     each: "${stages.changes.output.items}"
     job:
       script: ./round/read.js
@@ -54,4 +57,6 @@ stages:
         changes: "${stages.changes.output}"
         reads: "${stages.read.output}"
         overhear: "${input.overhear}"
-output: "${stages.translate.output}"
+output:
+  cursor: "${stages.translate.output?.cursor ?? input.cursor}"
+  rest: "${stages.translate.output?.rest ?? stages.changes.output.wait}"

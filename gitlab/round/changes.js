@@ -4,7 +4,8 @@
 // the last round started, oldest first, since GitLab moves an issue's
 // updated_at at most once a minute for a comment, then the opened issues still
 // waiting. With no cursor the round is quiet, and its window starts two
-// minutes before now.
+// minutes before now. When GitLab answers 429, it gives only wait, as long as
+// GitLab asks, and the round reads nothing.
 const call = require("../api.js").api(input.site)
 const { projectPath, chatOf, brief } = require("../issue.js")
 
@@ -105,24 +106,35 @@ function items(issues, known) {
   return out
 }
 
-const settle = seconds(input.settle) * 1000
-const places = sources()
-const me = call("GET", "/user", { whole: true })
-const now = Date.parse(me.headers["date"])
-if (!now) throw new Error("GitLab gave no Date header to tell its time by")
-const start = before.start ?? now - overlap
-const from = Math.max((before.since ?? now) - overlap, start)
-const issues = changed(places, from)
-const known = marks(issues, from)
-return {
-  bot: { id: me.body.id, username: me.body.username },
-  now,
-  start,
-  from,
-  next: Math.max(now - overlap, start),
-  quiet: !input.cursor,
-  settle,
-  iids: marked(issues, known),
-  items: items(issues, known),
-  limit: call.limit,
+// round gives what the round reads.
+function round() {
+  const settle = seconds(input.settle) * 1000
+  const places = sources()
+  const me = call("GET", "/user", { whole: true })
+  const now = Date.parse(me.headers["date"])
+  if (!now) throw new Error("GitLab gave no Date header to tell its time by")
+  const start = before.start ?? now - overlap
+  const from = Math.max((before.since ?? now) - overlap, start)
+  const issues = changed(places, from)
+  const known = marks(issues, from)
+  return {
+    bot: { id: me.body.id, username: me.body.username },
+    now,
+    start,
+    from,
+    next: Math.max(now - overlap, start),
+    quiet: !input.cursor,
+    settle,
+    iids: marked(issues, known),
+    items: items(issues, known),
+    limit: call.limit,
+  }
+}
+
+try {
+  return round()
+} catch (e) {
+  if (e.wait === undefined) throw e
+  log(e.message)
+  return { wait: e.wait }
 }

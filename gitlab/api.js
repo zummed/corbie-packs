@@ -11,7 +11,7 @@
 //   call.limit                     the latest RateLimit-Remaining, -Limit and -Reset
 //
 // A refusal is thrown with GitLab's status, and no error holds the address
-// called. A 429's error says the seconds GitLab's Retry-After asks to wait.
+// called. A 429's error has wait, as long as GitLab's Retry-After asks, as 60s.
 
 // checked throws when site is not a host name.
 function checked(site) {
@@ -31,8 +31,9 @@ function limited(headers, limit) {
 // refusal gives GitLab's refusal of a call as an error.
 function refusal(where, status, headers) {
   if (status !== 429) return new Error(`GitLab answered ${where} with ${status}`)
-  const wait = Number(headers["retry-after"]) || 60
-  return new Error(`GitLab answered ${where} with 429, and asks to wait ${wait}s`)
+  const wait = `${Number(headers["retry-after"]) || 60}s`
+  const e = new Error(`GitLab answered ${where} with 429, and asks to wait ${wait}`)
+  return Object.assign(e, { wait })
 }
 
 // read gives an answer's body as options ask for it.
