@@ -292,8 +292,8 @@ With a model
 
 The packs need no model to run, and a model can change the project for you.
 Connect it to Corbie as `corbie manual first-machine` says, with
-`corbie mcp --allow test`, start it in the project, and ask for what the bot
-should do. The project's `AGENTS.md` tells it to read Corbie's manual and
+`corbie mcp --allow test --allow add`, start it in the project, and ask for
+what the bot should do. The project's `AGENTS.md` tells it to read Corbie's manual and
 these pages.
 
 A model that changes the project:
@@ -304,8 +304,10 @@ A model that changes the project:
 4. Writes the files, each change as Common changes above gives it, and runs each script that needs no secret with `corbie test`, then `corbie test .`.
 5. Tells you each file it added or changed and why, what each job is allowed, who each toolkit is offered to, and the commands that set the secrets and submit the project.
 
-A model does not run `corbie add` or `corbie run submit .`: you do. What it
-writes follows the pages and these rules:
+A model runs `corbie add` with a pack's name to add a pack the project needs,
+and tells you which. A bare `corbie add`, which takes the packs' newer files,
+and `corbie run submit .` are yours. What it writes follows the pages and these
+rules:
 
 - A scope is named `<toolkit>:<what>`, as `orders:read` and `orders:approve`.
 - A tool that changes something has `approve: true`, and a `call:` has an `input:` that fixes what the model must not choose.
