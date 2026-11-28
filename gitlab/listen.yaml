@@ -9,7 +9,7 @@
 #
 # Its states:
 #
-#   reading   runs a round from the cursor the last round gave; the first hears nothing
+#   reading   runs a round from the cursor and people the last round gave; the first hears nothing
 #   waiting   30 seconds, while GitLab takes few more calls until it takes more, or
 #             after a 429, as long as GitLab asks
 #   resting   30 seconds after a round fails; the cursor stays
@@ -35,6 +35,7 @@ states:
       machine: ./round.yaml
       input:
         cursor: "${states.reading.output?.cursor ?? null}"
+        people: "${states.reading.output?.people ?? {}}"
         projects: "${input.projects ?? []}"
         group: "${input.group ?? ''}"
         overhear: "${input.overhear ?? false}"

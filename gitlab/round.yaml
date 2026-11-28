@@ -1,17 +1,26 @@
 # One round of GitLab's listener, which listen.yaml runs as its child:
 #
 #   changes      lists the issues changed since the last round, and the opened issues waiting
-#   read         reads each of them: its notes, its changes and who wrote them
-#   translate    gives them as messages and answers, in order, and the next cursor
+#   read         reads each of them: its notes and its changes
+#   sort         sorts them into messages and answers to hear, in order, and the next cursor
+#   people       reads the email of each person heard
+#   translate    emits each message and answer, with its person's email
 #
 # `emit: translate` sends the listener each message and answer translate
-# emits. translate reads what strangers wrote, and holds no permission. When
-# one issue cannot be read, translate is skipped and the round fails. When
-# GitLab answers 429, changes gives only wait, as long as GitLab asks, and the
-# round skips read and translate and gives the cursor it was given, with wait as rest.
+# emits. sort and translate read what strangers wrote, and hold no permission.
+# A round that hears nothing ends after sort. When one issue cannot be read,
+# sort is skipped and the round fails. When GitLab answers 429, changes gives
+# only wait, as long as GitLab asks, and the round gives the cursor it was
+# given, with wait as rest.
 flow: gitlab-listen-round
 description: Reads what changed on GitLab since the listener's last round.
-input: { cursor: "any?", projects: list, group: string, overhear: boolean, settle: string }
+input:
+  cursor: "any?"
+  people: map
+  projects: list
+  group: string
+  overhear: boolean
+  settle: string
 emit: translate
 stages:
   changes:
@@ -44,19 +53,36 @@ stages:
         site: "${values.GITLAB_SITE}"
         item: "${item}"
         from: "${stages.changes.output.from}"
-        people: "${Object.keys(input.cursor?.people ?? {})}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 2m
-  translate:
+  sort:
     when: "${stages.read.output.every((r) => !r.error)}"
     job:
-      script: ./round/translate.js
+      script: ./round/sort.js
       files: [.packs/gitlab/issue.js, .packs/shared/types.js, .packs/shared/types.yaml]
       input:
         cursor: "${input.cursor}"
         changes: "${stages.changes.output}"
         reads: "${stages.read.output}"
         overhear: "${input.overhear}"
+  people:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/people.js
+      files: [.packs/gitlab/api.js]
+      input:
+        site: "${values.GITLAB_SITE}"
+        ids: "${stages.sort.output.people}"
+        known: "${input.people}"
+        now: "${stages.changes.output.now}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  translate:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/translate.js
+      input: { heard: "${stages.sort.output.heard}", people: "${stages.people.output}" }
 output:
-  cursor: "${stages.translate.output?.cursor ?? input.cursor}"
-  rest: "${stages.translate.output?.rest ?? stages.changes.output.wait}"
+  cursor: "${stages.sort.output?.cursor ?? input.cursor}"
+  people: "${stages.people.output ?? input.people}"
+  rest: "${stages.sort.output?.rest ?? stages.changes.output.wait}"

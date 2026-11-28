@@ -7,8 +7,6 @@
 //             before input.from or before the note its waiting names
 //   whole     true when notes start at the issue's first
 //   events    the events of each field changed since the issue was last read
-//   people    the email of each person who wrote a note or made an event since
-//             input.from, by ID, but those in input.people
 //   limit     what GitLab last said of how many more calls it takes
 const call = require("../api.js").api(input.site)
 const { issuePath, brief, isPublic } = require("../issue.js")
@@ -127,26 +125,9 @@ function changes(is) {
   return out
 }
 
-// people gives the email of each person who wrote or did something since the
-// window began, by ID: GitLab's public one, or any one with an administrator's
-// token.
-function people(is, read, changed) {
-  const made = read.filter((n) => at(n) >= input.from).map((n) => n.author)
-  const users = [is.author, ...made, ...Object.values(changed).flat().map((e) => e.user)]
-  const ids = users.filter((u) => u.id !== undefined).map((u) => String(u.id))
-  const out = {}
-  for (const id of new Set(ids.filter((id) => !input.people.includes(id)))) {
-    const u = call("GET", `/users/${id}`, { maybe: true }) || {}
-    out[id] = u.email || u.public_email || ""
-  }
-  return out
-}
-
 const is = issue()
 if (!is) return { issue: null, limit: call.limit }
 const current = fields(is)
 const { notes: read, whole } = notes()
 const changed = changes(current)
-const found = people(is, read, changed)
-const out = { issue: is, fields: current, notes: read, whole, events: changed, people: found }
-return Object.assign(out, { limit: call.limit })
+return { issue: is, fields: current, notes: read, whole, events: changed, limit: call.limit }

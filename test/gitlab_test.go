@@ -475,11 +475,13 @@ func TestGitLabOwnCommentIsMarkedOwn(t *testing.T) {
 }
 
 // A person's email is asked of GitLab once, and kept: two comments by one
-// person ask for it once.
+// person ask for it once. The email of a person the bot does not hear is not
+// asked for.
 func TestGitLabAsksOnceForAPersonsEmail(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
 	gitlabProject(t, w, gl, "", nil)
+	gl.comment("group/project", 7, 3, "not for the bot")
 	gl.comment("group/project", 7, 4, "@bot one")
 	tick(w, gl.asked)
 	w.until("the answer", func() bool { return len(gl.said()) >= 1 })
@@ -490,6 +492,9 @@ func TestGitLabAsksOnceForAPersonsEmail(t *testing.T) {
 	defer gl.mu.Unlock()
 	if got := slices.DeleteFunc(slices.Clone(gl.lookups), func(id int) bool { return id != 4 }); len(got) != 1 {
 		t.Errorf("bo's email was asked for %d times", len(got))
+	}
+	if slices.Contains(gl.lookups, 3) {
+		t.Errorf("GitLab was asked for the email of 3, who was not heard: %v", gl.lookups)
 	}
 	if m := listened(w, "message"); m[0]["email"] != "bo@example.com" || m[0]["name"] != "Bo" {
 		t.Errorf("the listener sent %v", m[0])
