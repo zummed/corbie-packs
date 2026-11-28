@@ -5,8 +5,8 @@ input: { attachments: list }
 stages:
   download:
     job:
-      script: .packs/gitlab/gitlab.js
+      script: .packs/gitlab/files/get.js
       files: [.packs/gitlab/api.js]
-      input: { do: attachments, attachments: "${input.attachments}", most: 33554432, site: "${values.GITLAB_SITE}" }
+      input: { attachments: "${input.attachments}", most: 33554432, site: "${values.GITLAB_SITE}" }
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 5m

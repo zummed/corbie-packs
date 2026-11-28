@@ -109,11 +109,19 @@ func logged(w *world, service string) []string {
 }
 
 // listenerRuns gives the runs of a service's listener, the children of its
-// router, newest last.
+// router, newest last. A listener's own child, as GitLab's round, is not one:
+// its record is part of the listener's.
 func listenerRuns(w *world, service string) []*client.Run {
+	runs := w.at(router(service))
+	routers := map[string]bool{}
+	for _, run := range runs {
+		if run.Parent == "" {
+			routers[run.ID] = true
+		}
+	}
 	var out []*client.Run
-	for _, run := range w.at(router(service)) {
-		if run.Parent != "" {
+	for _, run := range runs {
+		if routers[run.Parent] {
 			out = append(out, run)
 		}
 	}

@@ -1,15 +1,55 @@
-# GitLab's part of the pack's question, which only the question calls. ask writes
-# `text` as a comment on the issue `in`, project#iid, that asks for a comment
-# saying one of `choices`; tell writes a comment telling `by` `text`; close
-# writes `said` in a comment.
+# GitLab's part of the pack's question, which only the question calls. `do`
+# names one of three stages, and the other two are skipped:
+#
+#   ask      writes `text` as a comment on the issue `in`, project#iid, that asks for a choice
+#   tell     writes a comment telling `by` why their answer does not count, `text`
+#   close    writes `said` in a comment that closes the question
 flow: gitlab-chat-show
-description: Asks a question in a comment on a GitLab issue, tells someone why their answer does not count, and closes the question.
-input: { do: string, in: "string?", text: "string?", choices: "list?", question: "string?", sent: "any?", answer: "map?", by: "string?", said: "string?" }
+description: >-
+  Asks a question in a comment on a GitLab issue, tells someone why their answer
+  does not count, and closes the question.
+input:
+  do: string
+  in: "string?"
+  text: "string?"
+  choices: "list?"
+  question: "string?"
+  sent: "any?"
+  answer: "map?"
+  by: "string?"
+  said: "string?"
 stages:
-  show:
+  ask:
+    when: "${input.do === 'ask'}"
     job:
-      script: .packs/gitlab/gitlab.js
-      files: [.packs/gitlab/api.js]
-      input: "${Object.assign({ site: values.GITLAB_SITE }, input)}"
+      script: .packs/gitlab/chat/show/ask.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
+        site: "${values.GITLAB_SITE}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       restart: { limit: 2 }
+  tell:
+    when: "${input.do === 'tell'}"
+    job:
+      script: .packs/gitlab/chat/show/tell.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        sent: "${input.sent}"
+        text: "${input.text}"
+        by: "${input.by}"
+        site: "${values.GITLAB_SITE}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }
+  close:
+    when: "${input.do === 'close'}"
+    job:
+      script: .packs/gitlab/chat/show/close.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input: { sent: "${input.sent}", said: "${input.said}", site: "${values.GITLAB_SITE}" }
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }
+output: "${stages.ask.output ?? {}}"

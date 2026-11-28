@@ -1,9 +1,17 @@
-# `in` is a chat, project#iid. It writes the comment with issues/notes/create.
+# `in` is a chat, project#iid. The text is Markdown, and each chart in it is
+# written as its table.
 flow: gitlab-chat-post
 description: Posts a text as a comment on a GitLab issue, in Markdown.
 input: { in: string, text: string }
 stages:
   post:
     job:
-      machine: .packs/gitlab/issues/notes/create.yaml
-      input: { project: "${input.in.slice(0, input.in.lastIndexOf('#'))}", iid: "${Number(input.in.slice(input.in.lastIndexOf('#') + 1))}", body: "${input.text}" }
+      script: .packs/gitlab/chat/post.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/rich.js
+      input: { in: "${input.in}", text: "${input.text}", site: "${values.GITLAB_SITE}" }
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }

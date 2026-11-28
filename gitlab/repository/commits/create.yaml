@@ -10,7 +10,9 @@ input:
     message: { type: string, description: the commit message }
     actions:
       type: array
-      description: "the changes, each { action: create, update, delete or move, file_path, content, previous_path }"
+      description: >-
+        the changes, each { action: create, update, delete or move, file_path,
+        content, previous_path }
       items:
         type: object
         properties:
@@ -24,8 +26,14 @@ input:
 stages:
   commit:
     job:
-      script: .packs/gitlab/gitlab.js
-      files: [.packs/gitlab/api.js]
-      input: { do: commit, project: "${input.project}", branch: "${input.branch}", message: "${input.message}", actions: "${input.actions}", start_branch: "${input.start_branch || ''}", site: "${values.GITLAB_SITE}" }
+      script: .packs/gitlab/repository/commits/create.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        project: "${input.project}"
+        branch: "${input.branch}"
+        message: "${input.message}"
+        actions: "${input.actions}"
+        start_branch: "${input.start_branch || ''}"
+        site: "${values.GITLAB_SITE}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 1m

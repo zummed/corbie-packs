@@ -1,0 +1,49 @@
+# One round of GitLab's listener, which listen.yaml runs as its child:
+#
+#   changes      lists the issues changed since the last round, and the opened issues waiting
+#   read         reads each of them: its notes, its changes and who wrote them
+#   translate    gives them as messages and answers, in order, and the next cursor
+#
+# `emit: translate` sends the listener each message and answer translate
+# emits. translate reads what strangers wrote, and holds no permission. When
+# one issue cannot be read, translate is skipped and the round fails.
+flow: gitlab-listen-round
+description: Reads what changed on GitLab since the listener's last round.
+input: { cursor: "any?", projects: list, group: string, overhear: boolean, settle: string }
+emit: translate
+stages:
+  changes:
+    job:
+      script: ./round/changes.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        site: "${values.GITLAB_SITE}"
+        cursor: "${input.cursor}"
+        projects: "${input.projects}"
+        group: "${input.group}"
+        settle: "${input.settle}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  read:
+    each: "${stages.changes.output.items}"
+    job:
+      script: ./round/read.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        site: "${values.GITLAB_SITE}"
+        item: "${item}"
+        from: "${stages.changes.output.from}"
+        people: "${Object.keys(input.cursor?.people ?? {})}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  translate:
+    when: "${stages.read.output.every((r) => !r.error)}"
+    job:
+      script: ./round/translate.js
+      files: [.packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        cursor: "${input.cursor}"
+        changes: "${stages.changes.output}"
+        reads: "${stages.read.output}"
+        overhear: "${input.overhear}"
+output: "${stages.translate.output}"

@@ -1,6 +1,5 @@
-# GitLab's listener, run as a child of a router. Every thirty seconds it asks
-# GitLab which issues of `projects` and `group` changed, then reads their new
-# comments and changes, and sends its parent:
+# GitLab's listener, run as a child of a router. It reads GitLab in rounds,
+# each a run of round.yaml, and sends its parent what a round emits:
 #
 #   message   a comment that names the bot; the bot's own, marked own
 #   message   with overhear, any other public comment, marked unaddressed
@@ -8,14 +7,19 @@
 #   message   a change: closed, reopened, labels, milestone or assignees
 #   answer    a comment that is only a choice, while a question waits on the issue
 #
-# Its first ask hears nothing. When GitLab asks it to wait, or takes few more
-# asks, it waits as long. The host is the value GITLAB_SITE, and the token the
-# secret GITLAB_TOKEN.
+# Its states:
 #
+#   reading   runs a round from the cursor the last round gave; the first hears nothing
+#   waiting   30 seconds, or while GitLab takes few more calls, until it takes more
+#   resting   after a round fails, 30 seconds, or as long as a 429 asks; the cursor stays
+#
+# The host is the value GITLAB_SITE, and the token the secret GITLAB_TOKEN.
 # `receive: []` refuses a send from any location, which could otherwise
 # address this run by its ID, so what it sends its parent came from GitLab.
 statechart: gitlab-listen
-description: Sends its parent each GitLab comment, opened issue and change, and each answer to a question.
+description: >-
+  Sends its parent each GitLab comment, opened issue and change, and each answer
+  to a question.
 title: GitLab listener
 receive: []
 input:
@@ -23,27 +27,25 @@ input:
   group: "string?"
   overhear: "boolean?"
   settle: "string?"
-initial: hearing
+initial: reading
 states:
-  hearing:
+  reading:
     job:
-      script: ./gitlab.js
-      files: [./api.js, .packs/shared/types.js]
+      machine: ./round.yaml
       input:
-        do: hear
-        site: "${values.GITLAB_SITE}"
-        projects: "${input.projects || []}"
-        group: "${input.group || ''}"
-        overhear: "${input.overhear || false}"
-        settle: "${input.settle || '0s'}"
-        cursor: "${states.hearing.output ? states.hearing.output.cursor : null}"
-      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
-      timeout: 2m
+        cursor: "${states.reading.output?.cursor ?? null}"
+        projects: "${input.projects ?? []}"
+        group: "${input.group ?? ''}"
+        overhear: "${input.overhear ?? false}"
+        settle: "${input.settle ?? '0s'}"
     on:
       message: { send: { to: parent, event: message, data: "${event.data}" } }
       answer: { send: { to: parent, event: answer, data: "${event.data}" } }
-      done: resting
+      done: waiting
       failed: resting
+  waiting:
+    timers: { again: "${states.reading.output.rest}" }
+    on: { again: reading }
   resting:
-    timers: { again: "${states.hearing.output ? states.hearing.output.rest : '30s'}" }
-    on: { again: hearing }
+    timers: { again: "${/asks to wait (\\d+s)/.exec(event.data.error)?.[1] ?? '30s'}" }
+    on: { again: reading }

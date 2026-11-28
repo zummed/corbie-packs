@@ -6,13 +6,19 @@ input:
   properties:
     project: { type: string, description: "the project's path, as group/project" }
     path: { type: string, description: "the file's path in the repository, as config/app.yaml" }
-    ref: { type: string, description: "a branch, tag or commit; by default the project's default branch" }
+    ref:
+      type: string
+      description: "a branch, tag or commit; by default the project's default branch"
   required: [project, path]
 stages:
   read:
     job:
-      script: .packs/gitlab/gitlab.js
-      files: [.packs/gitlab/api.js]
-      input: { do: file, project: "${input.project}", path: "${input.path}", ref: "${input.ref || ''}", site: "${values.GITLAB_SITE}" }
+      script: .packs/gitlab/repository/files/read.js
+      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      input:
+        project: "${input.project}"
+        path: "${input.path}"
+        ref: "${input.ref || ''}"
+        site: "${values.GITLAB_SITE}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 30s
