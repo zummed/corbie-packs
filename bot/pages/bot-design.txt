@@ -156,13 +156,15 @@ holds the packs it added, and `bot` and `shared` with any of them, since the
 others' files name them.
 
   .packs/<service>/listen.yaml           the listener, which a router runs as its child
-  .packs/slack/                          chat/post, chat/show/ask, tell and close, assistant/status, files/get, files/upload, conversations/replies, each with its own script
+  .packs/slack/listen/                   hear.js, the script of Slack's listener
+  .packs/telegram/listen/                poll.js, translate.js and dismiss.js, the scripts of Telegram's listener
+  .packs/slack/                          chat/post, chat/show/ask, tell and close, assistant/status, files/get, files/upload, conversations/replies, each with its own scripts
   .packs/slack/*.js                      api.js, message.js and layout.js, which the scripts load
   .packs/telegram/                       chat/post, chat/show/ask, tell and close, chat/status, files/get, files/send, each with its own script
   .packs/telegram/*.js                   api.js, message.js, chats.js and text.js, which the scripts load
   .packs/gitlab/                         chat/post, chat/show/ask, tell and close, issues/read, issues/notes/create, issues/notes/list, uploads/create, files/get, repository/files/read, repository/commits/create, pipeline/create, each with its own script
   .packs/gitlab/*.js                     api.js and issue.js, which the scripts load
-  .packs/gitlab/round.yaml               one round of GitLab's listener, a flow of three scripts in round/
+  .packs/gitlab/round.yaml               one round of GitLab's listener, a flow of five scripts in round/
   .packs/jira/                           chat/post, chat/show/ask, tell and close, issue/comment/create, issue/comment/list, issue/attachments/create, files/get, each with its own script
   .packs/jira/*.js                       api.js, issue.js and wiki.js, which the scripts load
   .packs/jira/round.yaml                 one round of Jira's listener, a flow of five scripts in round/
