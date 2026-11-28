@@ -1,0 +1,5 @@
+# Checks .packs/slack/layout.js alone, in a project: corbie test checks/slack-layout.yaml
+flow: slack-layout-checks
+stages:
+  check:
+    job: { script: ./slack-layout.js, files: [.packs/slack/layout.js, .packs/shared/rich.js] }

@@ -8,8 +8,8 @@ input: { in: string, at: "string?" }
 stages:
   read:
     job:
-      script: .packs/slack/slack.js
-      files: [.packs/shared/thread.js]
-      input: { do: replies, in: "${input.in}", at: "${input.at || ''}" }
+      script: .packs/slack/conversations/replies.js
+      files: [.packs/slack/api.js, .packs/slack/message.js, .packs/shared/thread.js]
+      input: { in: "${input.in}", at: "${input.at || ''}" }
       allow: ["secret:SLACK_TOKEN@net:slack.com"]
       timeout: 1m

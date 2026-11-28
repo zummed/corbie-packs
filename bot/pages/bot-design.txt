@@ -154,8 +154,9 @@ holds the packs it added, and `bot` and `shared` with any of them, since the
 others' files name them.
 
   .packs/<service>/listen.yaml           the listener, which a router runs as its child
-  .packs/<service>/<service>.js          Slack's and GitLab's script; each machine runs it with its own do:
-  .packs/slack/                          chat/post, chat/show, assistant/status, files/get, files/upload, conversations/replies
+  .packs/<service>/<service>.js          GitLab's script; each machine runs it with its own do:
+  .packs/slack/                          chat/post, chat/show, assistant/status, files/get, files/upload, conversations/replies, each with its own script
+  .packs/slack/*.js                      api.js, message.js and layout.js, which the scripts load
   .packs/telegram/                       chat/post, chat/show, chat/status, files/get, files/send, each with its own script
   .packs/telegram/*.js                   api.js, message.js, chats.js and text.js, which the scripts load
   .packs/gitlab/                         chat/post, chat/show, issues/read, issues/notes/create, issues/notes/list, uploads/create, files/get, repository/files/read, repository/commits/create, pipeline/create, api.js

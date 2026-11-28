@@ -6,7 +6,8 @@ input: { in: string, name: string, file: blob }
 stages:
   upload:
     job:
-      script: .packs/slack/slack.js
-      input: { do: upload, in: "${input.in}", name: "${input.name}", file: "${input.file}" }
+      script: .packs/slack/files/upload.js
+      files: [.packs/slack/api.js]
+      input: { in: "${input.in}", name: "${input.name}", file: "${input.file}" }
       allow: [net:files.slack.com, "secret:SLACK_TOKEN@net:slack.com"]
       timeout: 5m

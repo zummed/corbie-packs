@@ -1,15 +1,52 @@
-# Slack's part of the pack's question, which only the question calls. ask posts
-# `text` in `in`, a channel's #name, a conversation, or either with /thread,
-# with a button for each of `choices`; tell shows a presser `text` in a
-# message only they see; close shows the question's `text` and `said` in
-# place of the buttons.
+# Slack's part of the pack's question, which only the question calls. `do`
+# names one of three stages, and the other two are skipped:
+#
+#   ask      posts `text` in `in` with a button for each of `choices`
+#   tell     shows a presser `text` in a message only they see
+#   close    shows the question's `text` and `said` in place of the buttons
+#
+# `in` is a channel's #name or a conversation, either with /thread.
 flow: slack-chat-show
-description: Posts a question on Slack with a button for each choice, tells a presser why a press does not count, and closes the question.
-input: { do: string, in: "string?", text: "string?", choices: "list?", question: "string?", sent: "any?", answer: "map?", by: "string?", said: "string?" }
+description: >-
+  Posts a question on Slack with a button for each choice, tells a presser why a press does not
+  count, and closes the question.
+input:
+  do: string
+  in: "string?"
+  text: "string?"
+  choices: "list?"
+  question: "string?"
+  sent: "any?"
+  answer: "map?"
+  by: "string?"
+  said: "string?"
 stages:
-  show:
+  ask:
+    when: "${input.do === 'ask'}"
     job:
-      script: .packs/slack/slack.js
-      input: ${input}
+      script: .packs/slack/chat/show/ask.js
+      files: [.packs/slack/api.js]
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
       allow: ["secret:SLACK_TOKEN@net:slack.com"]
       restart: { limit: 2 }
+  tell:
+    when: "${input.do === 'tell'}"
+    job:
+      script: .packs/slack/chat/show/tell.js
+      files: [.packs/slack/api.js]
+      input: { sent: "${input.sent}", text: "${input.text}", answer: "${input.answer}" }
+      allow: ["secret:SLACK_TOKEN@net:slack.com"]
+      restart: { limit: 2 }
+  close:
+    when: "${input.do === 'close'}"
+    job:
+      script: .packs/slack/chat/show/close.js
+      files: [.packs/slack/api.js]
+      input: { sent: "${input.sent}", text: "${input.text}", said: "${input.said}" }
+      allow: ["secret:SLACK_TOKEN@net:slack.com"]
+      restart: { limit: 2 }
+output: "${stages.ask.output ?? {}}"

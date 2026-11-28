@@ -6,7 +6,8 @@ input: { attachments: list }
 stages:
   download:
     job:
-      script: .packs/slack/slack.js
-      input: { do: download, attachments: "${input.attachments}", most: 33554432 }
+      script: .packs/slack/files/get.js
+      files: [.packs/slack/api.js]
+      input: { attachments: "${input.attachments}", most: 33554432 }
       allow: ["secret:SLACK_TOKEN@net:files.slack.com"]
       timeout: 5m
