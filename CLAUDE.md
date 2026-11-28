@@ -38,6 +38,16 @@ And these hold everywhere:
 - Security rests on a few rules that can be said in a sentence. Do not add a check where there is no real boundary, and do not add fiddly mechanism for a special case.
 - If a normal person would need a special config, package or key to set something up, the design is wrong.
 
+Scripts:
+
+- The packs are the example a model copies. Each job runs its own short script, beside the machine that names it, and no script chooses its work from an input field such as `do`.
+- Code that a pack's scripts share is a small library at the pack's top, which each job that loads it lists in `files:`: a service's API client, and its translation to and from the message mapping.
+- A text or a table a script reads is YAML beside it, which the script loads with `require`.
+- A step that can fail or be tried again alone, needs its own permissions or deserves a line in the record is a stage or a state. A listener is a statechart whose states are its steps.
+- An expression reads a value and picks one; a script computes.
+- A line is at most 100 characters, YAML included where it can be. A function is at most about 20 lines, with a plain name and a one-line comment.
+- A pure library has a check under `test/checks/`, which a test runs.
+
 ## Writing
 
 These rules hold for everything a reader sees: the README, the design, what the bot says and prints, and reports to the author.
