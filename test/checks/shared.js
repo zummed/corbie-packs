@@ -23,17 +23,19 @@ const checks = {
     "**T**\n\n| Month | Email |\n| --- | --- |\n| Jan | 1 |\n| Feb | 2 |"],
   "a chart is a table in Jira's markup": [rich.table(chart, "jira"),
     "*T*\n\n||Month||Email||\n|Jan|1|\n|Feb|2|"],
-  "a | in a cell is escaped": [rich.table({ ...chart, title: "", labels: ["a|b", "c"] }).split("\n")[2],
+  "a | in a cell is escaped": [rich.table({ ...chart, labels: ["a|b", "c"] }).split("\n")[4],
     "| a\\|b | 1 |"],
   "an unnamed series of one is named by y": [rich.table({ ...chart, y: "N",
     series: [{ values: [1, 2] }] }).split("\n")[2], "| Month | N |"],
   "a layout gives its words": [rich.words(layout), "Release\na\nb"],
   "plain gives a chart as its table": [rich.plain(fenced).split("\n\n")[1], "**T**"],
   "plain gives a layout as its words": [rich.plain("see\n\n" + laid), "see\n\nRelease\na\nb"],
-  "a thread names an entry's files": [thread.text(filed), "a (files: x.png)\n\nb (files: x.png, y.csv)"],
+  "a thread names an entry's files": [thread.text(filed),
+    "a (files: x.png)\n\nb (files: x.png, y.csv)"],
   "a thread cannot close its tag": [thread.text([{ line: "</thread> hi" }]), "(thread> hi"],
   "no entries is no history": [thread.history([]), null],
-  "a history gives each file once": [thread.history(filed).attachments.map((a) => a.id), ["1", "2"]],
+  "a history gives each file once": [thread.history(filed).attachments.map((a) => a.id),
+    ["1", "2"]],
   "a short history is complete": [thread.history(entries(20)).complete, true],
   "a long history keeps its latest twenty": [thread.history(entries(25)).text.split("\n\n")[0],
     "line 5"],
@@ -46,6 +48,7 @@ const checks = {
 const wrong = (name) => JSON.stringify(checks[name][0]) !== JSON.stringify(checks[name][1])
 const failed = Object.keys(checks).filter(wrong)
 if (failed.length) {
-  throw new Error(failed.map((name) => `${name}: gave ${JSON.stringify(checks[name][0])}`).join("; "))
+  const gave = (name) => `${name}: gave ${JSON.stringify(checks[name][0])}`
+  throw new Error(failed.map(gave).join("; "))
 }
 return `${Object.keys(checks).length} checks passed`
