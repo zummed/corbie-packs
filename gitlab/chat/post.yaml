@@ -11,6 +11,7 @@ stages:
         - .packs/gitlab/api.js
         - .packs/gitlab/issue.js
         - .packs/shared/types.js
+        - .packs/shared/types.yaml
         - .packs/shared/rich.js
       input: { in: "${input.in}", text: "${input.text}", site: "${values.GITLAB_SITE}" }
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]

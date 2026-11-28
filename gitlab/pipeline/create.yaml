@@ -12,7 +12,11 @@ stages:
   start:
     job:
       script: .packs/gitlab/pipeline/create.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         project: "${input.project}"
         ref: "${input.ref}"

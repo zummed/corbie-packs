@@ -15,7 +15,11 @@ stages:
   upload:
     job:
       script: .packs/gitlab/uploads/create.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         project: "${input.project}"
         name: "${input.name}"

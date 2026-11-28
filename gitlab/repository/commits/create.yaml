@@ -27,7 +27,11 @@ stages:
   commit:
     job:
       script: .packs/gitlab/repository/commits/create.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         project: "${input.project}"
         branch: "${input.branch}"

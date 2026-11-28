@@ -23,7 +23,11 @@ stages:
     when: "${input.do === 'ask'}"
     job:
       script: .packs/gitlab/chat/show/ask.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         in: "${input.in}"
         text: "${input.text}"
@@ -36,7 +40,11 @@ stages:
     when: "${input.do === 'tell'}"
     job:
       script: .packs/gitlab/chat/show/tell.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         sent: "${input.sent}"
         text: "${input.text}"
@@ -48,7 +56,11 @@ stages:
     when: "${input.do === 'close'}"
     job:
       script: .packs/gitlab/chat/show/close.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input: { sent: "${input.sent}", said: "${input.said}", site: "${values.GITLAB_SITE}" }
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       restart: { limit: 2 }

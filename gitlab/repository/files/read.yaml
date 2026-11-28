@@ -14,7 +14,11 @@ stages:
   read:
     job:
       script: .packs/gitlab/repository/files/read.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         project: "${input.project}"
         path: "${input.path}"

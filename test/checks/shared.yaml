@@ -9,3 +9,4 @@ stages:
         - .packs/shared/rich.js
         - .packs/shared/thread.js
         - .packs/shared/types.js
+        - .packs/shared/types.yaml

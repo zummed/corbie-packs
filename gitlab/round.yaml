@@ -15,7 +15,11 @@ stages:
   changes:
     job:
       script: ./round/changes.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         site: "${values.GITLAB_SITE}"
         cursor: "${input.cursor}"
@@ -28,7 +32,11 @@ stages:
     each: "${stages.changes.output.items}"
     job:
       script: ./round/read.js
-      files: [.packs/gitlab/api.js, .packs/gitlab/issue.js, .packs/shared/types.js]
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         site: "${values.GITLAB_SITE}"
         item: "${item}"
@@ -40,7 +48,7 @@ stages:
     when: "${stages.read.output.every((r) => !r.error)}"
     job:
       script: ./round/translate.js
-      files: [.packs/gitlab/issue.js, .packs/shared/types.js]
+      files: [.packs/gitlab/issue.js, .packs/shared/types.js, .packs/shared/types.yaml]
       input:
         cursor: "${input.cursor}"
         changes: "${stages.changes.output}"

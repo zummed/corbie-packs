@@ -15,6 +15,7 @@ stages:
         - .packs/gitlab/api.js
         - .packs/gitlab/issue.js
         - .packs/shared/types.js
+        - .packs/shared/types.yaml
         - .packs/shared/rich.js
       input:
         project: "${input.project}"
