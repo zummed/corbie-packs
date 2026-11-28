@@ -335,9 +335,11 @@ func TestProjectReads(t *testing.T) {
 		"agents/interested.yaml": "agent: interested\ninclude: .packs/bot/filters/model.yaml\nmodel: { name: test-model, service: anthropic, secret: TEST_KEY }\n" +
 			"system:\n  - { include: .packs/bot/filters/model.yaml#system }\n  - The bot answers questions about the build.\n",
 	}
+	// Files an agent includes, and the data a script loads, are no machines.
+	unplaced := []string{"bot/agent.yaml", "bot/filters/model.yaml", "shared/format.yaml"}
 	err := filepath.WalkDir(filepath.Join(dir, fixture.Shipped), func(name string, d fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(filepath.Join(dir, fixture.Shipped), name)
-		if err != nil || d.IsDir() || !strings.HasSuffix(name, ".yaml") || rel == "bot/agent.yaml" || rel == "bot/filters/model.yaml" {
+		if err != nil || d.IsDir() || !strings.HasSuffix(name, ".yaml") || slices.Contains(unplaced, rel) {
 			return err
 		}
 		placed["placed/"+rel] = "include: .packs/" + rel + "\n"
