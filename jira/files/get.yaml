@@ -6,8 +6,12 @@ input: { attachments: list }
 stages:
   download:
     job:
-      script: .packs/jira/jira.js
+      script: .packs/jira/files/get.js
       files: [.packs/jira/api.js]
-      input: { do: attachments, attachments: "${input.attachments}", most: 33554432, site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}" }
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        attachments: "${input.attachments}"
+        most: 33554432
       allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
       timeout: 5m

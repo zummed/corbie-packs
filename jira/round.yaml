@@ -1,0 +1,73 @@
+# One round of Jira's listener, from the cursor the round before gave:
+#
+#   changes     lists each issue opened and public comment since the cursor
+#   sort        sorts them into answers, comments to hear and issues waiting
+#   read        reads each issue a comment is heard on, and each waiting issue
+#   people      reads the name and email of each person it may send
+#   translate   emits each message and answer, in order, to the listener
+#
+# Only changes, read and people hold the token. sort and translate, which read
+# what a stranger wrote, hold no permission. A round with nothing to read or
+# send ends after sort. It gives the next cursor.
+flow: jira-listen-round
+description: Reads what changed in Jira projects since a cursor, and emits each message and answer.
+input: { projects: list, overhear: boolean, settle: string, cursor: map }
+stages:
+  changes:
+    job:
+      script: ./round/changes.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        projects: "${input.projects}"
+        since: "${input.cursor.since}"
+        seen: "${input.cursor.seen}"
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+  sort:
+    job:
+      script: ./round/sort.js
+      input:
+        things: "${stages.changes.output.things}"
+        me: "${stages.changes.output.me}"
+        since: "${stages.changes.output.since}"
+        seen: "${input.cursor.seen}"
+        waiting: "${input.cursor.waiting}"
+        overhear: "${input.overhear}"
+  read:
+    each: "${stages.sort.output.issues}"
+    job:
+      script: ./round/read.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js]
+      input: { site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}", key: "${item}" }
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+  people:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/people.js
+      files: [.packs/jira/api.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        ids: "${stages.sort.output.people}"
+        known: "${input.cursor.people}"
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+  translate:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/translate.js
+      files: [.packs/jira/issue.js]
+      input:
+        order: "${stages.sort.output.order}"
+        waiting: "${stages.sort.output.waiting}"
+        issues: "${stages.read.output}"
+        people: "${stages.people.output}"
+        me: "${stages.changes.output.me}"
+        overhear: "${input.overhear}"
+        settle: "${input.settle}"
+emit: translate
+output:
+  since: "${stages.sort.output.since}"
+  seen: "${stages.sort.output.seen}"
+  waiting: "${stages.translate.output?.waiting ?? []}"
+  people: "${stages.people.output ?? input.cursor.people}"

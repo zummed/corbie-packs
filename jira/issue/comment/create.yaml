@@ -8,8 +8,12 @@ input: { issue: string, text: string }
 stages:
   say:
     job:
-      script: .packs/jira/jira.js
-      files: [.packs/jira/api.js, .packs/shared/rich.js]
-      input: { do: say, issue: "${input.issue}", text: "${input.text}", site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}" }
+      script: .packs/jira/issue/comment/create.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js, .packs/jira/wiki.js, .packs/shared/rich.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        issue: "${input.issue}"
+        text: "${input.text}"
       allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
       restart: { limit: 2 }

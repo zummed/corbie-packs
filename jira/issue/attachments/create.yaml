@@ -5,8 +5,13 @@ input: { issue: string, name: string, file: blob }
 stages:
   send:
     job:
-      script: .packs/jira/jira.js
-      files: [.packs/jira/api.js]
-      input: { do: send, issue: "${input.issue}", name: "${input.name}", file: "${input.file}", site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}" }
+      script: .packs/jira/issue/attachments/create.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        issue: "${input.issue}"
+        name: "${input.name}"
+        file: "${input.file}"
       allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
       timeout: 5m
