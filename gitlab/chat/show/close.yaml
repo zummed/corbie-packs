@@ -1,0 +1,17 @@
+# Writes `said` in a comment that closes the question.
+# Only the pack's question, chat/ask, calls it.
+flow: gitlab-chat-show-close
+description: Closes a question on GitLab.
+input: { sent: any, text: string, said: string, answer: "map?" }
+stages:
+  close:
+    job:
+      script: .packs/gitlab/chat/show/close.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input: { sent: "${input.sent}", said: "${input.said}", site: "${values.GITLAB_SITE}" }
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }

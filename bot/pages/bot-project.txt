@@ -41,7 +41,9 @@ Start a project
         grouse/slack/assistant/status.yaml
         grouse/slack/chat/ask.yaml
         grouse/slack/chat/post.yaml
-        grouse/slack/chat/show.yaml
+        grouse/slack/chat/show/ask.yaml
+        grouse/slack/chat/show/close.yaml
+        grouse/slack/chat/show/tell.yaml
         grouse/slack/files/get.yaml
         grouse/slack/grouse.yaml
 
@@ -94,7 +96,9 @@ and still exits 0. In a new project this is the agent.
       grouse/slack/assistant/status.yaml  ok
       grouse/slack/chat/ask.yaml          ok
       grouse/slack/chat/post.yaml         ok
-      grouse/slack/chat/show.yaml         ok
+      grouse/slack/chat/show/ask.yaml     ok
+      grouse/slack/chat/show/close.yaml   ok
+      grouse/slack/chat/show/tell.yaml    ok
       grouse/slack/files/get.yaml         ok
       grouse/slack/grouse.yaml            ok
       later.yaml                          ok
@@ -162,7 +166,9 @@ project, and set its secret and value. In the router `corbie add` writes,
 
         grouse/gitlab/chat/ask.yaml
         grouse/gitlab/chat/post.yaml
-        grouse/gitlab/chat/show.yaml
+        grouse/gitlab/chat/show/ask.yaml
+        grouse/gitlab/chat/show/close.yaml
+        grouse/gitlab/chat/show/tell.yaml
         grouse/gitlab/files/get.yaml
         grouse/gitlab/grouse.yaml
 

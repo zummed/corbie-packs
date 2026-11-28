@@ -1,0 +1,13 @@
+# Shows the question's `text` and `said` in place of its buttons.
+# Only the pack's question, chat/ask, calls it.
+flow: slack-chat-show-close
+description: Closes a question on Slack.
+input: { sent: any, text: string, said: string, answer: "map?" }
+stages:
+  close:
+    job:
+      script: .packs/slack/chat/show/close.js
+      files: [.packs/slack/api.js]
+      input: { sent: "${input.sent}", text: "${input.text}", said: "${input.said}" }
+      allow: ["secret:SLACK_TOKEN@net:slack.com"]
+      restart: { limit: 2 }

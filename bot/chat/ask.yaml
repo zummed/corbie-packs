@@ -1,6 +1,6 @@
 # The pack's question, the same on every service, which an approval calls, and any
-# machine may. It calls the service's chat/show at `show` to post `text` in
-# `in` with a choice for each of `choices`, and waits. A press counts when the
+# machine may. It calls the service's chat/show/ask under `show` to post `text`
+# in `in` with a choice for each of `choices`, and waits. A press counts when the
 # presser's scopes, as the lookup at `lookup` gives them, hold `approvers`,
 # and `asker` is neither the presser's email nor their ID on the service, as
 # telegram:123456789. Anyone else who presses is told why,
@@ -20,13 +20,17 @@
 # the same data, it shows "<by> said <choice> on <where>." and ends with
 # { choice, by, elsewhere: true }.
 #
-# chat/show does three things: ask posts the question, holding the key it is
-# given as `question`, and gives `sent` and `where`, the service's name; tell
-# tells a presser `text`, given the press and `sent`; and close shows `said`,
-# given `sent`, the question's `text` and, after a press that counts, that
-# press.
+# `show` is the directory of the service's three machines:
+#
+#   ask      posts the question, holding the key it is given as `question`, and gives
+#            `sent` and `where`, the service's name
+#   tell     tells a presser `text`, given the press and `sent`
+#   close    shows `said`, given `sent`, the question's `text` and, after a press that
+#            counts, that press
 statechart: chat-ask
-description: Asks a question with a choice for each answer, and gives the first choice of someone whose scopes hold the approvers.
+description: >-
+  Asks a question with a choice for each answer, and gives the first choice of someone whose
+  scopes hold the approvers.
 title: "${input.text.split('\\n')[0]}"
 # The placed file fixes `router`, the router whose answers the question takes,
 # `lookup`, and `show`, each with const: and default:, so no caller gives
@@ -46,7 +50,7 @@ input:
     lookup: { type: string }
     show: { type: string }
     ballot: { type: object }
-allow: ["send:${input.show}", send:answers]
+allow: ["send:${input.show}/*", send:answers]
 initial: keying
 states:
   # Makes the key, and the ballot's full location, as this state's output.
@@ -61,7 +65,13 @@ states:
           data: { router: "${run.tree + '/' + input.router}", within: "${input.within || '7d'}" }
   asking:
     defer: [answer]
-    job: { call: { at: "${input.show}" }, input: { do: ask, in: "${input.in}", text: "${input.text}", choices: "${input.choices}", question: "${states.keying.output.key}" } }
+    job:
+      call: { at: "${input.show}/ask" }
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${states.keying.output.key}"
     on: { done: [{ go: opening, when: "${input.ballot != null}" }, open] }
   opening:
     defer: [answer]
@@ -73,12 +83,23 @@ states:
     initial: waiting
     states:
       waiting:
-        on: { answer: { go: pressed, when: "${event.from.at === run.tree + '/answers' && event.from.key === states.keying.output.key}" } }
+        on:
+          answer:
+            go: pressed
+            when: >-
+              ${event.from.at === run.tree + '/answers'
+              && event.from.key === states.keying.output.key}
       # Keeps the press, as this state's output. One that names a chat other
       # than the question's, as an answer on Jira does, is dropped.
       pressed:
         output: "${event.data}"
-        on: { done: [{ go: checking, when: "${event.data.chat === undefined || event.data.chat === states.asking.output.sent.in}" }, waiting] }
+        on:
+          done:
+            - go: checking
+              when: >-
+                ${event.data.chat === undefined
+                || event.data.chat === states.asking.output.sent.in}
+            - waiting
       checking:
         defer: [answer]
         job:
@@ -99,37 +120,69 @@ states:
       telling:
         defer: [answer]
         job:
-          call: { at: "${input.show}" }
-          input: { do: tell, sent: "${states.asking.output.sent}", answer: "${states.checking.output.answer}", by: "${states.checking.output.by}", text: "${states.checking.output.tell}" }
+          call: { at: "${input.show}/tell" }
+          input:
+            sent: "${states.asking.output.sent}"
+            answer: "${states.checking.output.answer}"
+            by: "${states.checking.output.by}"
+            text: "${states.checking.output.tell}"
         on: { done: waiting, failed: waiting }
     on:
       unanswered: unanswered
-      close: { go: closed, when: "${event.from.at === states.keying.output.ballot && event.from.key === input.ballot.key}" }
+      close:
+        go: closed
+        when: >-
+          ${event.from.at === states.keying.output.ballot
+          && event.from.key === input.ballot.key}
   settling:
     job:
       send:
         to: "${input.ballot}"
         event: settled
-        data: { choice: "${states.checking.output.choice}", by: "${states.checking.output.by}", where: "${states.asking.output.where}" }
+        data:
+          choice: "${states.checking.output.choice}"
+          by: "${states.checking.output.by}"
+          where: "${states.asking.output.where}"
       allow: ["send:${input.ballot.at}"]
     on: { done: answered, failed: answered }
   answered:
     job:
-      call: { at: "${input.show}" }
-      input: { do: close, sent: "${states.asking.output.sent}", answer: "${states.checking.output.answer}", text: "${input.text}", said: "${states.checking.output.by} said ${states.checking.output.choice}." }
+      call: { at: "${input.show}/close" }
+      input:
+        sent: "${states.asking.output.sent}"
+        answer: "${states.checking.output.answer}"
+        text: "${input.text}"
+        said: "${states.checking.output.by} said ${states.checking.output.choice}."
     on: { done: over, failed: over }
-  over: { end: done, output: { choice: "${states.checking.output.choice}", by: "${states.checking.output.by}" } }
+  over:
+    end: done
+    output: { choice: "${states.checking.output.choice}", by: "${states.checking.output.by}" }
   # Keeps what the ballot's close gave, as this state's output.
   closed:
     output: "${event.data}"
     on: { done: answered_elsewhere }
   answered_elsewhere:
     job:
-      call: { at: "${input.show}" }
-      input: { do: close, sent: "${states.asking.output.sent}", text: "${input.text}", said: "${states.closed.output.by} said ${states.closed.output.choice} on ${states.closed.output.where}." }
+      call: { at: "${input.show}/close" }
+      input:
+        sent: "${states.asking.output.sent}"
+        text: "${input.text}"
+        said: >-
+          ${states.closed.output.by} said ${states.closed.output.choice}
+          on ${states.closed.output.where}.
     on: { done: elsewhere, failed: elsewhere }
-  elsewhere: { end: done, output: { choice: "${states.closed.output.choice}", by: "${states.closed.output.by}", elsewhere: true } }
+  elsewhere:
+    end: done
+    output:
+      choice: "${states.closed.output.choice}"
+      by: "${states.closed.output.by}"
+      elsewhere: true
   unanswered:
-    job: { call: { at: "${input.show}" }, input: { do: close, sent: "${states.asking.output.sent}", text: "${input.text}", said: "No one answered in time, so the answer is no." } }
+    job:
+      call: { at: "${input.show}/close" }
+      input:
+        sent: "${states.asking.output.sent}"
+        text: "${input.text}"
+        said: "No one answered in time, so the answer is no."
     on: { done: expired, failed: expired }
   expired: { end: done, output: { choice: "no" } }

@@ -1,0 +1,13 @@
+# Shows a presser `text` in a message only they see.
+# Only the pack's question, chat/ask, calls it.
+flow: slack-chat-show-tell
+description: Tells a presser on Slack why their press does not count.
+input: { sent: any, answer: map, by: "string?", text: string }
+stages:
+  tell:
+    job:
+      script: .packs/slack/chat/show/tell.js
+      files: [.packs/slack/api.js]
+      input: { sent: "${input.sent}", text: "${input.text}", answer: "${input.answer}" }
+      allow: ["secret:SLACK_TOKEN@net:slack.com"]
+      restart: { limit: 2 }

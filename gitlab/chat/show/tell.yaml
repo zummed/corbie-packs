@@ -1,0 +1,21 @@
+# Writes a comment telling `by` why their answer does not count, `text`.
+# Only the pack's question, chat/ask, calls it.
+flow: gitlab-chat-show-tell
+description: Tells someone on GitLab why their answer does not count.
+input: { sent: any, answer: map, by: "string?", text: string }
+stages:
+  tell:
+    job:
+      script: .packs/gitlab/chat/show/tell.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input:
+        sent: "${input.sent}"
+        text: "${input.text}"
+        by: "${input.by}"
+        site: "${values.GITLAB_SITE}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }

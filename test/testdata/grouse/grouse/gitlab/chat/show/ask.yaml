@@ -1,0 +1,3 @@
+# The pack's question's ask on GitLab, which only the question calls.
+include: .packs/gitlab/chat/show/ask.yaml
+receive: [grouse/gitlab/chat/ask]

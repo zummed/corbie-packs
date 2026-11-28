@@ -20,7 +20,9 @@ machine at its path under `/my-bot`, without `.yaml`. For a bot named
   /my-bot/people/find                     called for who someone is: the lookup
   /my-bot/grouse/slack/chat/post          called to post a text
   /my-bot/grouse/slack/chat/ask           called: one question, waiting for a press
-  /my-bot/grouse/slack/chat/show          called by the question: posts it on Slack, and closes it
+  /my-bot/grouse/slack/chat/show/ask      called by the question: posts it on Slack
+  /my-bot/grouse/slack/chat/show/tell     called by the question: tells a presser why a press does not count
+  /my-bot/grouse/slack/chat/show/close    called by the question: closes it
   /my-bot/grouse/slack/assistant/status   called to show a status under a thread
   /my-bot/grouse/slack/files/get          called to download a message's files
   /my-bot/later                           transient: one run for each reminder the agent's tool later sets
@@ -100,7 +102,7 @@ and every other tree and client is refused.
   deploys.yaml                     receive: [grouse/slack/grouse]: only the router that sends to it
   .packs/bot/agent.yaml            receive: [conversation]; an agent a second conversation calls writes its own, naming both
   grouse/<service>/chat/ask.yaml   receive: [answers, agents/*, ballot]; an answer only from answers at its key, close only from its ballot
-  grouse/<service>/chat/show.yaml  receive: [grouse/<service>/chat/ask]: only the question
+  grouse/<service>/chat/show/*     receive: [grouse/<service>/chat/ask]: only the question
 
 A child run is addressed by its ID at its parent's location, and only its
 own `receive:` applies to it, so a child of a trusted run writes its own, as
@@ -111,7 +113,7 @@ A sender needs `send:` for the location in its `allow:`.
   grouse/<service>/grouse.yaml  send:conversation, send:answers
   conversation.yaml             in its turn, send:people/find, send:agents/assistant, and the bot's files/get and status; in its reply, send:grouse/*/chat/post and send:grouse/slack/assistant/status
   .packs/bot/approval.yaml      send:ballot, and in each place, send: for that place's question
-  .packs/bot/chat/ask.yaml      send: for its service's chat/show, for its ballot, and send:answers
+  .packs/bot/chat/ask.yaml      send: for its service's chat/show/*, for its ballot, and send:answers
   .packs/bot/ballot.yaml        send:**, used only to answer a question that sent it opened
   .packs/bot/answers.yaml       send:**, used only to send an answer on to the question that sent it open
   .packs/bot/agent.yaml         in its tool progress, send:*/*/chat/post; in its tool later, send:later
@@ -143,7 +145,7 @@ below but those under `<bot>/<service>/`, which that service's pack starts.
   <bot>/<service>/<bot>.yaml         singleton: the router, and the pack's listener as its child
   <bot>/<service>/chat/post.yaml     include: .packs/<service>/chat/post.yaml
   <bot>/<service>/chat/ask.yaml      include: .packs/bot/chat/ask.yaml, with receive: and the service's router and chat/show
-  <bot>/<service>/chat/show.yaml     include: .packs/<service>/chat/show.yaml, with receive:
+  <bot>/<service>/chat/show/*.yaml   ask, tell and close: include: .packs/<service>/chat/show/<name>.yaml, with receive:
   <bot>/slack/assistant/status.yaml  include: .packs/slack/assistant/status.yaml
   <bot>/telegram/chat/status.yaml    include: .packs/telegram/chat/status.yaml
   <bot>/<service>/files/get.yaml     include: .packs/<service>/files/get.yaml
@@ -154,18 +156,18 @@ holds the packs it added, and `bot` and `shared` with any of them, since the
 others' files name them.
 
   .packs/<service>/listen.yaml           the listener, which a router runs as its child
-  .packs/slack/                          chat/post, chat/show, assistant/status, files/get, files/upload, conversations/replies, each with its own script
+  .packs/slack/                          chat/post, chat/show/ask, tell and close, assistant/status, files/get, files/upload, conversations/replies, each with its own script
   .packs/slack/*.js                      api.js, message.js and layout.js, which the scripts load
-  .packs/telegram/                       chat/post, chat/show, chat/status, files/get, files/send, each with its own script
+  .packs/telegram/                       chat/post, chat/show/ask, tell and close, chat/status, files/get, files/send, each with its own script
   .packs/telegram/*.js                   api.js, message.js, chats.js and text.js, which the scripts load
-  .packs/gitlab/                         chat/post, chat/show, issues/read, issues/notes/create, issues/notes/list, uploads/create, files/get, repository/files/read, repository/commits/create, pipeline/create, each with its own script
+  .packs/gitlab/                         chat/post, chat/show/ask, tell and close, issues/read, issues/notes/create, issues/notes/list, uploads/create, files/get, repository/files/read, repository/commits/create, pipeline/create, each with its own script
   .packs/gitlab/*.js                     api.js and issue.js, which the scripts load
   .packs/gitlab/round.yaml               one round of GitLab's listener, a flow of three scripts in round/
-  .packs/jira/                           chat/post, chat/show, issue/comment/create, issue/comment/list, issue/attachments/create, files/get, each with its own script
+  .packs/jira/                           chat/post, chat/show/ask, tell and close, issue/comment/create, issue/comment/list, issue/attachments/create, files/get, each with its own script
   .packs/jira/*.js                       api.js, issue.js and wiki.js, which the scripts load
   .packs/jira/round.yaml                 one round of Jira's listener, a flow of five scripts in round/
   .packs/bot/chat/ask.yaml, key.js       the question, the same on every service
-  .packs/bot/approval.yaml, approval.js  the approval, which a machine names as a hook
+  .packs/bot/approval.yaml, approval/    the approval, which a machine names as a hook, and its scripts brief.js and answer.js
   .packs/bot/people/file.yaml, file.js   the lookup that reads people/scopes.yaml
   .packs/bot/agent.yaml                  included by an agent: its input, prompt, conversation, receive: and the tools progress and later
   .packs/bot/later.yaml, later.js        the reminder that later.yaml places
@@ -399,18 +401,18 @@ it with `{ in, text, choices, approvers, asker, within, ballot }`, and it
 gives `{ choice, by }`.
 
 1. It makes its key, 12 random letters and digits, and sends `open` to the run of `answers` at that key.
-2. It calls the service's `chat/show` to post `text` in `in` with a button for each of `choices`, each holding the key.
+2. It calls the service's `chat/show/ask` to post `text` in `in` with a button for each of `choices`, each holding the key.
 3. For each press its router sends to `answers` at that key, it runs `.packs/shared/press.yaml`, which calls the lookup for the presser. A choice is matched in any case.
-4. A press from someone whose scopes lack `approvers`, or whose email or `<service>:<ID>` is `asker`, is refused. `chat/show` tells the presser why, and the buttons stay.
-5. The first press that counts ends it with `{ choice, by }`, and `chat/show` shows who answered in place of the buttons. With none within `within`, by default 7d, it ends with `{ choice: no }`.
+4. A press from someone whose scopes lack `approvers`, or whose email or `<service>:<ID>` is `asker`, is refused. `chat/show/tell` tells the presser why, and the buttons stay.
+5. The first press that counts ends it with `{ choice, by }`, and `chat/show/close` shows who answered in place of the buttons. With none within `within`, by default 7d, it ends with `{ choice: no }`.
 
 A button holds the key, and not the question's run ID, which grows with the
 client's name: Telegram keeps 64 bytes of a button. The run of `answers` ends
 when the question sends it `shut`, as it takes no more answers, or `within`
 after `open`.
 
-A service's `chat/show` is the one part that differs: a flow of one job that
-runs the service's script, with the service's `allow:`.
+A service's `chat/show/ask`, `tell` and `close` are what differs: each a flow
+of one job that runs the service's script, with the service's `allow:`.
 
   Slack       tells a refused presser in a message only they see, in the question's thread
   Telegram    tells a refused presser in an alert, or in their own chat with the bot; cuts a question over 4096 characters in its middle
@@ -422,7 +424,7 @@ so no caller gives them, as the file with deploys added below shows.
 
   router   the router, grouse/slack/grouse: answers drops an answer whose sender, event.from, is any other location
   lookup   the lookup the question calls for who pressed, people/find
-  show     the service's chat/show, grouse/slack/chat/show
+  show     the directory of the service's ask, tell and close, grouse/slack/chat/show
 
 `ballot` is the address `{ at, key }` of a run of `ballot`, which lets one
 approval ask in several places at once.

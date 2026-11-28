@@ -1,0 +1,18 @@
+# Writes a comment that names who answered and tells them `text`.
+# Only the pack's question, chat/ask, calls it.
+flow: jira-chat-show-tell
+description: Tells someone on Jira why their answer does not count.
+input: { sent: any, answer: map, by: "string?", text: string }
+stages:
+  tell:
+    job:
+      script: .packs/jira/chat/show/tell.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js, .packs/jira/wiki.js, .packs/shared/rich.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        sent: "${input.sent}"
+        text: "${input.text}"
+        answer: "${input.answer}"
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+      restart: { limit: 2 }

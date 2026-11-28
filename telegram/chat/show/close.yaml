@@ -1,0 +1,17 @@
+# Shows the question's `text` and `said` in place of its buttons.
+# Only the pack's question, chat/ask, calls it.
+flow: telegram-chat-show-close
+description: Closes a question on Telegram.
+input: { sent: any, text: string, said: string, answer: "map?" }
+stages:
+  close:
+    job:
+      script: .packs/telegram/chat/show/close.js
+      files: [.packs/telegram/api.js, .packs/telegram/text.js]
+      input:
+        sent: "${input.sent}"
+        text: "${input.text}"
+        said: "${input.said}"
+        answer: "${input.answer}"
+      allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
+      restart: { limit: 2 }

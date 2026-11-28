@@ -1,0 +1,18 @@
+# Posts `text` in `in`, a channel's #name or a conversation, either with /thread,
+# with a button for each of `choices`.
+# Only the pack's question, chat/ask, calls it.
+flow: slack-chat-show-ask
+description: Posts a question on Slack with a button for each choice.
+input: { in: string, text: string, choices: list, question: string }
+stages:
+  ask:
+    job:
+      script: .packs/slack/chat/show/ask.js
+      files: [.packs/slack/api.js]
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
+      allow: ["secret:SLACK_TOKEN@net:slack.com"]
+      restart: { limit: 2 }

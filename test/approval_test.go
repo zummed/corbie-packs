@@ -83,12 +83,12 @@ func tellCarol() []llmstandin.ToolCall {
 }
 
 // did gives the input of each call a question made to its service's
-// chat/show, whose do is the one given, in order.
+// chat/show/<do>: ask, tell or close, in order.
 func (w *world) did(id, do string) []map[string]any {
 	w.t.Helper()
 	var out []map[string]any
 	for _, a := range w.ownAsks(id, instance.AskCall) {
-		if in, _ := a.Job.Input.(map[string]any); in["do"] == do {
+		if in, _ := a.Job.Input.(map[string]any); strings.HasSuffix(a.Location, "/chat/show/"+do) {
 			out = append(out, in)
 		}
 	}
@@ -346,7 +346,7 @@ func TestQuestionRefusesEmptyApprovers(t *testing.T) {
 	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "/approvers") {
 		t.Errorf("the asker ended %s: %s", run.Status, run.Error)
 	}
-	if runs := w.at(bot + "/telegram/chat/show.yaml"); len(runs) != 0 {
+	if runs := w.at(bot + "/telegram/chat/show/ask.yaml"); len(runs) != 0 {
 		t.Errorf("the question was shown %d times", len(runs))
 	}
 }
@@ -663,8 +663,8 @@ func TestTelegramQuestionAnswersEachTap(t *testing.T) {
 }
 
 // The approval gives the question every field it requires but those its
-// placed file fixes, and nothing it does not take. Every service's chat/show
-// takes each field the question gives it.
+// placed file fixes, and nothing it does not take. Every service's
+// chat/show/ask, tell and close takes each field the question gives it.
 func TestApprovalFitsTheQuestion(t *testing.T) {
 	read := func(name string) map[string]any {
 		text, err := os.ReadFile(name)
@@ -692,18 +692,24 @@ func TestApprovalFitsTheQuestion(t *testing.T) {
 			t.Errorf("the question does not take %s, which the approval gives", field)
 		}
 	}
-	// Each call the question makes to chat/show, by the fields it gives.
-	var calls [][]string
+	// Each call the question makes, by the machine it calls under show and
+	// the fields it gives.
+	type call struct {
+		machine string
+		fields  []string
+	}
+	var calls []call
 	var walk func(states map[string]any)
 	walk = func(states map[string]any) {
 		for _, s := range states {
 			state := s.(map[string]any)
 			if job, _ := state["job"].(map[string]any); job != nil && job["call"] != nil {
-				var fields []string
+				at := job["call"].(map[string]any)["at"].(string)
+				c := call{machine: strings.TrimPrefix(at, "${input.show}/")}
 				for field := range job["input"].(map[string]any) {
-					fields = append(fields, field)
+					c.fields = append(c.fields, field)
 				}
-				calls = append(calls, fields)
+				calls = append(calls, c)
 			}
 			if inner, ok := state["states"].(map[string]any); ok {
 				walk(inner)
@@ -714,14 +720,14 @@ func TestApprovalFitsTheQuestion(t *testing.T) {
 	if len(calls) != 5 {
 		t.Fatalf("the question calls chat/show %d times", len(calls))
 	}
-	shows, _ := filepath.Glob("../*/chat/show.yaml")
-	if len(shows) != len(fixture.Services()) {
-		t.Fatalf("the packs ship chat/show only at %v", shows)
-	}
-	for _, name := range shows {
-		takes := read(name)["input"].(map[string]any)
-		for _, fields := range calls {
-			for _, field := range fields {
+	for _, c := range calls {
+		shows, _ := filepath.Glob("../*/chat/show/" + c.machine + ".yaml")
+		if len(shows) != len(fixture.Services()) {
+			t.Fatalf("the packs ship chat/show/%s only at %v", c.machine, shows)
+		}
+		for _, name := range shows {
+			takes := read(name)["input"].(map[string]any)
+			for _, field := range c.fields {
 				if takes[field] == nil {
 					t.Errorf("%s does not take %s, which the question gives", name, field)
 				}

@@ -1,3 +1,0 @@
-# The Jira part of the pack's question, which only the question calls.
-include: .packs/jira/chat/show.yaml
-receive: [BOT/jira/chat/ask]

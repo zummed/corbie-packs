@@ -1,0 +1,13 @@
+# Shows a presser `text` in an alert over the chat, or in their own chat with the bot.
+# Only the pack's question, chat/ask, calls it.
+flow: telegram-chat-show-tell
+description: Tells a presser on Telegram why their press does not count.
+input: { sent: any, answer: map, by: "string?", text: string }
+stages:
+  tell:
+    job:
+      script: .packs/telegram/chat/show/tell.js
+      files: [.packs/telegram/api.js]
+      input: { text: "${input.text}", answer: "${input.answer}" }
+      allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
+      restart: { limit: 2 }

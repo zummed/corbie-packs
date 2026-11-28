@@ -419,8 +419,12 @@ func TestInitWritesTheTree(t *testing.T) {
 	}
 	want := []string{
 		".corbieignore", ".mcp.json", "AGENTS.md", "CLAUDE.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
-		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml", "grouse/gitlab/chat/show.yaml", "grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
-		"grouse/slack/assistant/status.yaml", "grouse/slack/chat/ask.yaml", "grouse/slack/chat/post.yaml", "grouse/slack/chat/show.yaml", "grouse/slack/files/get.yaml", "grouse/slack/grouse.yaml",
+		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml",
+		"grouse/gitlab/chat/show/ask.yaml", "grouse/gitlab/chat/show/close.yaml", "grouse/gitlab/chat/show/tell.yaml",
+		"grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
+		"grouse/slack/assistant/status.yaml", "grouse/slack/chat/ask.yaml", "grouse/slack/chat/post.yaml",
+		"grouse/slack/chat/show/ask.yaml", "grouse/slack/chat/show/close.yaml", "grouse/slack/chat/show/tell.yaml",
+		"grouse/slack/files/get.yaml", "grouse/slack/grouse.yaml",
 		"later.yaml", "people/find.yaml", "people/scopes.yaml",
 	}
 	if !reflect.DeepEqual(got, want) {
