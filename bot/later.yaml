@@ -24,7 +24,9 @@ initial: setting
 states:
   # Gives the minutes it waits and the message it sends, as this state's output.
   setting:
-    job: { script: ./later.js, input: { minutes: "${input.minutes}", note: "${input.note}", message: "${input.message}" } }
+    job:
+      script: ./later.js
+      input: { minutes: "${input.minutes}", note: "${input.note}", message: "${input.message}" }
     on: { done: waiting }
   waiting:
     timers: { due: "${states.setting.output.minutes + 'm'}" }
