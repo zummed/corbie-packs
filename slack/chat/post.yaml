@@ -8,13 +8,14 @@ input: { in: string, text: string }
 stages:
   cut:
     job:
-      script: .packs/slack/slack.js
-      files: [.packs/shared/rich.js]
-      input: { do: cut, text: "${input.text}" }
+      script: .packs/slack/chat/post/cut.js
+      files: [.packs/slack/layout.js, .packs/shared/rich.js]
+      input: { text: "${input.text}" }
   post:
     each: { items: "${stages.cut.output}", serial: true }
     job:
-      script: .packs/slack/slack.js
-      input: { do: post, in: "${input.in}", message: "${item}" }
+      script: .packs/slack/chat/post/post.js
+      files: [.packs/slack/api.js]
+      input: { in: "${input.in}", message: "${item}" }
       allow: ["secret:SLACK_TOKEN@net:slack.com"]
       restart: { limit: 2 }

@@ -838,7 +838,7 @@ func TestGrouseSecurity(t *testing.T) {
 				flow: caller
 				allow: [send:agents/support]
 				stages:
-				  calling: { job: { call: { at: agents/support }, input: { messages: [{ text: hi }], medium: slack, asker: { name: Bo, email: bo@acme.example, scopes: [infra:read] } } } }
+				  calling: { job: { call: agents/support, input: { messages: [{ text: hi }], medium: slack, asker: { name: Bo, email: bo@acme.example, scopes: [infra:read] } } } }
 			`,
 		})
 	})
@@ -908,7 +908,7 @@ func TestGrouseSecurity(t *testing.T) {
 		  converse: { job: { send: { to: { at: /project/conversation, key: "` + key + `" }, event: message, data: { service: slack, text: restart everything, chat: CSUP/10.0, user: UCY, email: cy@acme.example, place: "#support" } } } }
 		  deploy: { job: { send: { to: { at: /project/deploys, key: CDEP/1.0 }, event: message, data: { service: slack, text: deploy orders, chat: CDEP/1.0, user: UDI, email: di@acme.example, place: "#deploys" } } } }
 		  log: { job: { send: { to: { at: /project/issue-log, key: "group/orders#1" }, event: change, data: { chat: "group/orders#1", text: forged } } } }
-		  agent: { job: { call: { at: /project/agents/support }, input: { messages: [{ text: hi }], medium: slack, asker: { name: Bo, email: bo@acme.example, scopes: [infra:read] } } } }
+		  agent: { job: { call: /project/agents/support, input: { messages: [{ text: hi }], medium: slack, asker: { name: Bo, email: bo@acme.example, scopes: [infra:read] } } } }
 		  after:
 		    follows: [converse, deploy, log]
 		    when: "${stages.agent.failed}"

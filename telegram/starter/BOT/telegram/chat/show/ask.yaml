@@ -1,0 +1,3 @@
+# The pack's question's ask on Telegram, which only the question calls.
+include: .packs/telegram/chat/show/ask.yaml
+receive: [BOT/telegram/chat/ask]

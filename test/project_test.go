@@ -1,6 +1,7 @@
 package test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
+	"github.com/zummed/corbie/client/cli"
 	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
 )
@@ -28,8 +30,9 @@ const bot = "grouse"
 // router gives the path of a service's router in a test's project.
 func router(service string) string { return bot + "/" + service + "/" + bot + ".yaml" }
 
-// telegramScript stands in for telegram.js. It hears three messages from one
-// person and one from a stranger, and then fails, which rests the listener.
+// telegramScript stands in for Telegram's scripts, as standIn runs it. It
+// hears three messages from one person and one from a stranger, and then
+// fails, which rests the listener.
 const telegramScript = `
 	if (input.do === "hear") {
 	  if (input.cursor !== null) throw new Error("nothing more")
@@ -111,7 +114,7 @@ func write(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// copyStarter makes a project with a bot on Telegram, with Telegram's script
+// copyStarter makes a project with a bot on Telegram, with Telegram's scripts
 // and the agent at agents/assistant standing in for what needs a network or a
 // model.
 func copyStarter(t *testing.T) string {
@@ -121,9 +124,9 @@ func copyStarter(t *testing.T) string {
 		t.Fatal(err)
 	}
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": telegramScript,
-		"agents/assistant.yaml":       helperStub,
+		"agents/assistant.yaml": helperStub,
 	})
+	write(t, dir, standIn(telegramScript))
 	// The stand-in script uses no secret, and the test's controller holds none.
 	cut(t, filepath.Join(dir, ".packs/telegram"), `"secret:TELEGRAM_TOKEN@net:api.telegram.org"`, `net:api.telegram.org`)
 	return dir
@@ -148,8 +151,8 @@ func cut(t *testing.T, dir, text, with string) {
 	}
 }
 
-// heard stands in for telegram.js: its listener hears these once, then rests.
-// One with a question is a tap, and any other a message. A question gives the
+// heard stands in for Telegram's scripts, as standIn runs it: its listener
+// hears these once, then rests. One with a question is a tap, and any other a message. A question gives the
 // message it posted, so a close has something to close.
 func heard(events ...map[string]any) string {
 	var emits []string
@@ -282,7 +285,7 @@ const telegramAsker = `
 	flow: asker
 	allow: [send:grouse/telegram/chat/ask]
 	stages:
-	  asking: { job: { call: { at: grouse/telegram/chat/ask }, input: { in: "2", text: "Well?", choices: ["yes", "no"], approvers: "house:approve" } } }
+	  asking: { job: { call: grouse/telegram/chat/ask, input: { in: "2", text: "Well?", choices: ["yes", "no"], approvers: "house:approve" } } }
 	output: ${stages.asking.output.choice}
 `
 
@@ -334,9 +337,13 @@ func TestProjectReads(t *testing.T) {
 		"agents/interested.yaml": "agent: interested\ninclude: .packs/bot/filters/model.yaml\nmodel: { name: test-model, service: anthropic, secret: TEST_KEY }\n" +
 			"system:\n  - { include: .packs/bot/filters/model.yaml#system }\n  - The bot answers questions about the build.\n",
 	}
+	// Files an agent includes, and the data a script loads, are no machines.
+	unplaced := []string{
+		"bot/agent.yaml", "bot/filters/model.yaml", "shared/format.yaml", "shared/types.yaml",
+	}
 	err := filepath.WalkDir(filepath.Join(dir, fixture.Shipped), func(name string, d fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(filepath.Join(dir, fixture.Shipped), name)
-		if err != nil || d.IsDir() || !strings.HasSuffix(name, ".yaml") || rel == "bot/agent.yaml" || rel == "bot/filters/model.yaml" {
+		if err != nil || d.IsDir() || !strings.HasSuffix(name, ".yaml") || slices.Contains(unplaced, rel) {
 			return err
 		}
 		placed["placed/"+rel] = "include: .packs/" + rel + "\n"
@@ -413,9 +420,13 @@ func TestInitWritesTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		".corbieignore", ".mcp.json", "AGENTS.md", "CLAUDE.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
-		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml", "grouse/gitlab/chat/show.yaml", "grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
-		"grouse/slack/assistant/status.yaml", "grouse/slack/chat/ask.yaml", "grouse/slack/chat/post.yaml", "grouse/slack/chat/show.yaml", "grouse/slack/files/get.yaml", "grouse/slack/grouse.yaml",
+		".corbieignore", "AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
+		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml",
+		"grouse/gitlab/chat/show/ask.yaml", "grouse/gitlab/chat/show/close.yaml", "grouse/gitlab/chat/show/tell.yaml",
+		"grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
+		"grouse/slack/assistant/status.yaml", "grouse/slack/chat/ask.yaml", "grouse/slack/chat/post.yaml",
+		"grouse/slack/chat/show/ask.yaml", "grouse/slack/chat/show/close.yaml", "grouse/slack/chat/show/tell.yaml",
+		"grouse/slack/files/get.yaml", "grouse/slack/grouse.yaml",
 		"later.yaml", "people/find.yaml", "people/scopes.yaml",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -448,7 +459,7 @@ func TestNoModelInWhatAPackWrites(t *testing.T) {
 			if err == nil && d.IsDir() && d.Name() == "pages" {
 				return fs.SkipDir
 			}
-			if err != nil || d.IsDir() || d.Name() == "AGENTS.md" {
+			if err != nil || d.IsDir() {
 				return err
 			}
 			text, err := os.ReadFile(name)
@@ -507,8 +518,8 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 			t.Errorf("%s, a starting file the person removed, came back", name)
 		}
 	}
-	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/AGENTS.md")); !strings.HasPrefix(string(got), "Bot: ") {
-		t.Errorf(".packs/bot/AGENTS.md is %q, and not the page bot", got)
+	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/pages/bot-project.txt")); !strings.HasPrefix(string(got), "Bot project: ") {
+		t.Errorf(".packs/bot/pages/bot-project.txt is %q, and not the page bot-project", got)
 	}
 	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{".corbieignore", "grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
 		t.Errorf("the files not as the packs start them are %v, %v", differ, err)
@@ -518,6 +529,26 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(stale); err == nil {
 		t.Error("a file the pack no longer holds stayed in .packs")
+	}
+}
+
+// corbie add in a project that holds its own AGENTS.md leaves that file as it
+// is, and names it as not as the pack starts it.
+func TestAddKeepsTheProjectsOwnAgentsFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "project")
+	mine := "# My notes\n"
+	write(t, dir, map[string]string{"AGENTS.md": mine})
+	var out, said bytes.Buffer
+	args := []string{"add", filepath.Join(fixture.Root(), fixture.Bot), "--set", "BOT=" + bot, "--in", dir}
+	if status := cli.Run(context.Background(), args, strings.NewReader(""), &out, &said); status != 0 {
+		t.Fatalf("corbie add ended %d:\n%s%s", status, out.String(), said.String())
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != mine {
+		t.Errorf("AGENTS.md is now %q", got)
+	}
+	wrote, differ, _ := strings.Cut(out.String(), "These of your files are not as the pack starts them")
+	if strings.Contains(wrote, "  AGENTS.md\n") || !strings.Contains(differ, "\n  AGENTS.md\n") {
+		t.Errorf("corbie add printed:\n%s", out.String())
 	}
 }
 
@@ -581,6 +612,22 @@ func sayings(t *testing.T, w *world) map[string]map[string]any {
 	return said
 }
 
+// posts counts the finished posts of a project's services with this text.
+func posts(t *testing.T, w *world, text string) int {
+	t.Helper()
+	runs, err := w.List(context.Background(), client.Filter{Finished: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, run := range runs {
+		if strings.HasSuffix(run.Machine, "-chat-post") && w.show(run.ID).Input.(map[string]any)["text"] == text {
+			n++
+		}
+	}
+	return n
+}
+
 // approving makes a project whose listener hears what the script says, and
 // whose agent at agents/assistant asks a stand-in model, which opens the
 // toolkit messages, tells bob hello, and then says told. The lookup knows
@@ -603,14 +650,14 @@ func approving(t *testing.T, w *world, script string) (string, *llmstandin.Serve
 	t.Cleanup(web.Close)
 	realAgent(t, dir, web.URL)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": script,
-		"people/find.yaml":            telegramFind,
-		"people/scopes.yaml":          "alice@example.com: { name: alice, scopes: [messages] }\ncarol@example.com: { name: carol, scopes: [messages:approve] }\n",
+		"people/find.yaml":   telegramFind,
+		"people/scopes.yaml": "alice@example.com: { name: alice, scopes: [messages] }\ncarol@example.com: { name: carol, scopes: [messages:approve] }\n",
 	})
+	write(t, dir, standIn(script))
 	return dir, model
 }
 
-// oneMessage stands in for telegram.js, and hears one message.
+// oneMessage stands in for Telegram's scripts, and hears one message.
 const oneMessage = `
 	if (input.do === "hear") {
 	  if (input.cursor !== null) throw new Error("nothing more")

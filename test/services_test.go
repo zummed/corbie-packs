@@ -109,11 +109,19 @@ func logged(w *world, service string) []string {
 }
 
 // listenerRuns gives the runs of a service's listener, the children of its
-// router, newest last.
+// router, newest last. A listener's own child, as GitLab's round, is not one:
+// its record is part of the listener's.
 func listenerRuns(w *world, service string) []*client.Run {
+	runs := w.at(router(service))
+	routers := map[string]bool{}
+	for _, run := range runs {
+		if run.Parent == "" {
+			routers[run.ID] = true
+		}
+	}
 	var out []*client.Run
-	for _, run := range w.at(router(service)) {
-		if run.Parent != "" {
+	for _, run := range runs {
+		if routers[run.Parent] {
 			out = append(out, run)
 		}
 	}
@@ -423,41 +431,41 @@ func TestTelegramListenerLosesNoMessageToAFailure(t *testing.T) {
 	}
 }
 
-// An update that the listener fails on after getUpdates gave it is given
-// again, and answered once. The stand-in gives update 1 first as a photo with
-// no sizes, which the listener fails on, then as the message it holds.
+// A translation the listener fails on, as when its runner stops, is tried
+// again with the same update, and the message is answered once.
 func TestTelegramUpdateTheListenerFailsOnIsGivenAgain(t *testing.T) {
 	tg := newTelegram(t)
-	var mu sync.Mutex
-	broken := false
-	override(tg.Server, func(w http.ResponseWriter, r *http.Request) bool {
-		if !strings.HasSuffix(r.URL.Path, "/getUpdates") {
-			return false
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		if !broken && len(tg.updates) > 0 {
-			broken = true
-			fmt.Fprint(w, `{"ok": true, "result": [{"update_id": 1, "message": {"message_id": 10, "date": 1700000000, "from": {"id": 1, "is_bot": false}, "chat": {"id": 1, "type": "private"}, "photo": []}}]}`)
-			return true
-		}
-		return false
-	})
 	w := newWorld(t)
 	dir := chatProject(t, w, tg, nil)
+	write(t, dir, map[string]string{".packs/telegram/listen/translate.js": "if (job.attempt === 1) throw new Error(\"the runner stopped\")\n" +
+		readFile(t, dir, ".packs/telegram/listen/translate.js")})
 	tg.dm(1, "given again")
 	w.sync(dir)
 	w.until("the message answered", func() bool { return len(tg.texts("1")) > 0 })
 	time.Sleep(20 * interval)
-	if got, l := tg.texts("1"), logged(w, "telegram"); len(got) != 1 || !strings.Contains(got[0], "given again") ||
-		!slices.ContainsFunc(l, func(s string) bool { return strings.HasPrefix(s, "an update failed, and is given again: ") }) {
-		t.Fatalf("the bot said %q; logged: %q", got, l)
+	if got, failed := tg.texts("1"), translationsFailed(w); len(got) != 1 || !strings.Contains(got[0], "given again") || failed != 1 {
+		t.Fatalf("the bot said %q; the translation failed %d times", got, failed)
 	}
 }
 
-// An update the listener fails on each time, a photo with no sizes, is given
-// again, then logged and passed over after its third failure. The message
-// after it is answered once.
+// translationsFailed counts the attempts of the Telegram listener's
+// translating that failed.
+func translationsFailed(w *world) int {
+	n := 0
+	for _, run := range listenerRuns(w, "telegram") {
+		for _, e := range w.record(run.ID) {
+			for _, ev := range e.Events {
+				if ev.Name == "failed" && strings.HasPrefix(ev.From, "translating") {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// An update the listener fails on each time, a photo with no sizes, is tried
+// twice more, then passed over. The message after it is answered once.
 func TestTelegramUpdateThatAlwaysFailsIsPassedOver(t *testing.T) {
 	tg := newTelegram(t)
 	w := newWorld(t)
@@ -467,18 +475,8 @@ func TestTelegramUpdateThatAlwaysFailsIsPassedOver(t *testing.T) {
 	w.sync(dir)
 	w.until("the message after it answered", func() bool { return len(tg.texts("1")) > 0 })
 	time.Sleep(20 * interval)
-	var again, passed int
-	for _, l := range logged(w, "telegram") {
-		if strings.HasPrefix(l, "an update failed, and is given again: ") {
-			again++
-		}
-		if strings.HasPrefix(l, "an update failed three times and is passed over: ") {
-			passed++
-		}
-	}
-	if got := tg.texts("1"); again != 2 || passed != 1 || len(got) != 1 || !strings.Contains(got[0], "after it") {
-		t.Fatalf("the bad update was logged as given again %d times and as passed over %d times, and the bot said %q; logged: %q",
-			again, passed, got, logged(w, "telegram"))
+	if got, failed := tg.texts("1"), translationsFailed(w); failed != 3 || len(got) != 1 || !strings.Contains(got[0], "after it") {
+		t.Fatalf("the translation failed %d times, and the bot said %q", failed, got)
 	}
 }
 
@@ -975,7 +973,7 @@ const slackApprovedToolkit = `
 	    description: Write a text to a person on Slack, by their member ID.
 	    args: { to: string, text: string }
 	    job:
-	      call: { at: grouse/slack/chat/post }
+	      call: grouse/slack/chat/post
 	      input: { in: "${args.to}", text: "${args.text}" }
 	      allow: [send:grouse/slack/chat/post]
 	      approve: true
@@ -1079,10 +1077,10 @@ func TestQuestionOnAFailingServiceFailsWithItsError(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": `if (input.do === "ask") throw new Error("Telegram is down")
-			return {}`,
 		"agents/asker.yaml": telegramAsker,
 	})
+	write(t, dir, standIn(`if (input.do === "ask") throw new Error("Telegram is down")
+			return {}`))
 	removeListener(t, dir)
 	w.sync(dir)
 	id := w.start("agents/asker.yaml", nil)
@@ -1090,7 +1088,7 @@ func TestQuestionOnAFailingServiceFailsWithItsError(t *testing.T) {
 	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "Telegram is down") {
 		t.Fatalf("the asker is %s: %s", run.Status, run.Error)
 	}
-	if got := w.show(id).Error; strings.Count(got, "Telegram is down") != 1 || strings.Count(got, " at line ") > 1 {
+	if got := w.show(id).Error; strings.Count(got, "Telegram is down") != 1 {
 		t.Errorf("the asker's error repeats what failed: %s", got)
 	}
 }

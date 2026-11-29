@@ -1,0 +1,9 @@
+# Checks .packs/slack/layout.js alone, at a project's top:
+# corbie test slack-layout.test.yaml
+test: slack-layout.js
+files:
+  - .packs/slack/layout.js
+  - .packs/shared/rich.js
+cases:
+  checks:
+    expect: { output: 12 checks passed }

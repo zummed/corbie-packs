@@ -259,9 +259,9 @@ func TestFailedReplyClearsTheStatusAndStartsAfresh(t *testing.T) {
 	}
 }
 
-// A project as init writes it has no agent: a person who writes is told the
-// bot has no agent yet, with no name of the project's files, and the failed
-// turn names the agent's location.
+// A project as init writes it has no agent: a person who writes is told it
+// could not be answered, as for any failed turn, with no name of the
+// project's files, and the failed turn names the agent's location.
 func TestStarterAnswersNobody(t *testing.T) {
 	tg := newTelegram(t)
 	w := newWorld(t)
@@ -277,8 +277,8 @@ func TestStarterAnswersNobody(t *testing.T) {
 	tg.dm(1, "hi")
 	tg.dm(9, "hello?")
 	w.sync(dir)
-	tg.waitFor(w, "1", "This bot has no agent yet.")
-	tg.waitFor(w, "9", "This bot has no agent yet.")
+	tg.waitFor(w, "1", "That could not be answered.")
+	tg.waitFor(w, "9", "That could not be answered.")
 	for _, f := range failures(w) {
 		if !strings.Contains(f, "nothing is recorded at "+project+"/agents/assistant") && !strings.HasSuffix(f, " fail: ") {
 			t.Errorf("a run failed: %s", f)
@@ -319,16 +319,21 @@ func TestRouterChoosesAConversationByWords(t *testing.T) {
 	})
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("1", "please deploy the site", 10), from("1", "how are you", 11)),
-		"agents/assistant.yaml":       modelAgent("assistant", address, "receive: [conversation, deploys]\n"),
+		"agents/assistant.yaml": modelAgent("assistant", address, "receive: [conversation, deploys]\n"),
 	})
+	write(t, dir, standIn(heard(from("1", "please deploy the site", 10), from("1", "how are you", 11))))
 	conversation := readFile(t, dir, "conversation.yaml")
 	write(t, dir, map[string]string{"deploys.yaml": strings.ReplaceAll(conversation, "statechart: conversation", "statechart: deploys")})
-	setSite(t, dir, router("telegram"), "        when: \"${!event.data.change}\"\n        send:", ""+
-		"        - when: \"${/\\\\bdeploy\\\\b/i.test(event.data.text)}\"\n"+
-		"          send: { to: { at: deploys, key: \"${'telegram:' + event.data.chat + ':' + event.data.user + ':assistant'}\" }, event: message, data: \"${event.data}\" }\n"+
-		"        - when: \"${!event.data.change}\"\n"+
-		"          send:")
+	rule := "        when: \"${!event.data.change}\"\n" +
+		"        send:\n" +
+		"          to:\n" +
+		"            at: conversation\n" +
+		"            key: \"${'telegram:' + event.data.chat + ':' + event.data.user + ':assistant'}\"\n" +
+		"          event: message\n" +
+		"          data: \"${event.data}\"\n"
+	listed := "        - " + strings.ReplaceAll(strings.TrimPrefix(rule, "        "), "\n  ", "\n    ")
+	deploys := strings.ReplaceAll(strings.ReplaceAll(listed, "!event.data.change", "/\\\\bdeploy\\\\b/i.test(event.data.text)"), "at: conversation", "at: deploys")
+	setSite(t, dir, router("telegram"), rule, deploys+listed)
 	setSite(t, dir, router("telegram"), "allow: [send:conversation,", "allow: [send:deploys, send:conversation,")
 	w.sync(dir)
 	w.until("both answered", func() bool {
@@ -358,7 +363,7 @@ func TestAgentPostsAsItWorksAndGivesNoReply(t *testing.T) {
 				allow: [send:grouse/telegram/chat/post]
 				stages:
 				  progress:
-				    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${input.messages[0].chat}", text: "on ${input.messages[0].text}" } }
+				    job: { call: grouse/telegram/chat/post, input: { in: "${input.messages[0].chat}", text: "on ${input.messages[0].text}" } }
 			`+"\n"+output, nil)
 			for _, text := range []string{"one", "two"} {
 				w.sendTo("conversation.yaml", key("1", "1"), "message", said("1", "1", text))

@@ -6,7 +6,8 @@ input: { in: string, text: string }
 stages:
   status:
     job:
-      script: .packs/telegram/telegram.js
-      input: { do: status, token: TELEGRAM_TOKEN, in: "${input.in}", text: "${input.text}" }
+      script: .packs/telegram/chat/status.js
+      files: [.packs/telegram/api.js]
+      input: { in: "${input.in}", text: "${input.text}" }
       allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
       timeout: 20s

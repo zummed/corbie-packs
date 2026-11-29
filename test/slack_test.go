@@ -253,7 +253,7 @@ func TestSlackLayoutButtonAnswersNoQuestion(t *testing.T) {
 		flow: say
 		allow: [send:grouse/slack/chat/post]
 		stages:
-		  say: { job: { call: { at: grouse/slack/chat/post }, input: { in: "#approvals", text: ` + string(text) + ` } } }
+		  say: { job: { call: grouse/slack/chat/post, input: { in: "#approvals", text: ` + string(text) + ` } } }
 	`})
 	w.sync(dir)
 	w.start("on/say.yaml", nil)
@@ -300,7 +300,7 @@ func TestSlackRepliesReadsAThread(t *testing.T) {
 			flow: read
 			allow: [send:grouse/slack/conversations/replies]
 			stages:
-			  replies: { job: { call: { at: grouse/slack/conversations/replies }, input: { in: C1/100.0, at: "500.0" } } }
+			  replies: { job: { call: grouse/slack/conversations/replies, input: { in: C1/100.0, at: "500.0" } } }
 			  text: { job: { script: ./text.js, input: { replies: "${stages.replies.output}" } } }
 			output: ${stages.text.output}
 		`,
@@ -460,9 +460,9 @@ func TestSlackStatusShowsAndClears(t *testing.T) {
 		flow: status
 		allow: [send:grouse/slack/assistant/status]
 		stages:
-		  outside: { job: { call: { at: grouse/slack/assistant/status }, input: { in: D1, text: Working on it. } } }
-		  show: { follows: [outside], job: { call: { at: grouse/slack/assistant/status }, input: { in: D1/4.0, text: Working on it. } } }
-		  clear: { follows: [show], job: { call: { at: grouse/slack/assistant/status }, input: { in: D1/4.0, text: "" } } }
+		  outside: { job: { call: grouse/slack/assistant/status, input: { in: D1, text: Working on it. } } }
+		  show: { follows: [outside], job: { call: grouse/slack/assistant/status, input: { in: D1/4.0, text: Working on it. } } }
+		  clear: { follows: [show], job: { call: grouse/slack/assistant/status, input: { in: D1/4.0, text: "" } } }
 	`})
 	w.sync(dir)
 	id := w.start("on/status.yaml", nil)
@@ -568,7 +568,7 @@ func TestSlackSaysInAChannelByName(t *testing.T) {
 		flow: log
 		allow: [send:grouse/slack/chat/post]
 		stages:
-		  say: { job: { call: { at: grouse/slack/chat/post }, input: { in: "#approvals", text: Moved. } } }
+		  say: { job: { call: grouse/slack/chat/post, input: { in: "#approvals", text: Moved. } } }
 	`})
 	w.sync(dir)
 	w.start("on/log.yaml", nil)

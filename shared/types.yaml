@@ -1,0 +1,17 @@
+# The media type of each extension of a file's name, which types.js gives.
+png: image/png
+jpg: image/jpeg
+jpeg: image/jpeg
+gif: image/gif
+webp: image/webp
+svg: image/svg+xml
+pdf: application/pdf
+json: application/json
+xml: application/xml
+txt: text/plain
+log: text/plain
+md: text/markdown
+csv: text/csv
+html: text/html
+yaml: text/yaml
+yml: text/yaml

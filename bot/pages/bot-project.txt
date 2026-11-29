@@ -29,9 +29,7 @@ Start a project
       Wrote these starting files:
 
         .corbieignore
-        .mcp.json
         AGENTS.md
-        CLAUDE.md
         answers.yaml
         ballot.yaml
         conversation.yaml
@@ -41,7 +39,9 @@ Start a project
         grouse/slack/assistant/status.yaml
         grouse/slack/chat/ask.yaml
         grouse/slack/chat/post.yaml
-        grouse/slack/chat/show.yaml
+        grouse/slack/chat/show/ask.yaml
+        grouse/slack/chat/show/close.yaml
+        grouse/slack/chat/show/tell.yaml
         grouse/slack/files/get.yaml
         grouse/slack/grouse.yaml
 
@@ -71,7 +71,7 @@ each router, which starts its listener. A secret or a value set at
 `grouse`, and one set at `/my-bot` by every run of the project. Set each at
 the narrowest location.
 
-- Until the project has an agent, the bot answers anyone who names it with `This bot has no agent yet.`
+- Until the project has an agent, the bot answers anyone who names it with `That could not be answered.`, and each turn's error names `agents/assistant`.
 - Submit the project from a client no gateway uses: a gateway whose client submitted the project can call any of its locations with any input.
 - `corbie ui` shows each run and what waits on a person. Its Machines page draws each toolkit with its tools and hooks.
 
@@ -94,7 +94,9 @@ and still exits 0. In a new project this is the agent.
       grouse/slack/assistant/status.yaml  ok
       grouse/slack/chat/ask.yaml          ok
       grouse/slack/chat/post.yaml         ok
-      grouse/slack/chat/show.yaml         ok
+      grouse/slack/chat/show/ask.yaml     ok
+      grouse/slack/chat/show/close.yaml   ok
+      grouse/slack/chat/show/tell.yaml    ok
       grouse/slack/files/get.yaml         ok
       grouse/slack/grouse.yaml            ok
       later.yaml                          ok
@@ -134,14 +136,11 @@ What a project holds
   agents/             the agent at agents/assistant, once you add it
   toolkits/<name>/    a toolkit: toolkit.yaml, its instructions, and the machines written for its tools
   schedules/          machines that run at a time, once you add one
-  AGENTS.md           notes for a model or a person changing the project; it points at .packs/bot/AGENTS.md
-  CLAUDE.md           makes Claude Code read AGENTS.md
-  .mcp.json           starts corbie mcp for a model
+  AGENTS.md           the pages to read before changing the project, and the project's notes
   .packs/             the packs; corbie add rewrites a pack's directory, so change nothing there
 
 A `*.yaml` that `.corbieignore` does not list has a location, `/my-bot/` and
-its path without `.yaml`, as `/my-bot/agents/assistant`. A model reads
-`.packs/bot/AGENTS.md` before it changes the project. Keep `.packs/` in git.
+its path without `.yaml`, as `/my-bot/agents/assistant`. Keep `.packs/` in git.
 
 Add an agent
 ------------
@@ -162,7 +161,9 @@ project, and set its secret and value. In the router `corbie add` writes,
 
         grouse/gitlab/chat/ask.yaml
         grouse/gitlab/chat/post.yaml
-        grouse/gitlab/chat/show.yaml
+        grouse/gitlab/chat/show/ask.yaml
+        grouse/gitlab/chat/show/close.yaml
+        grouse/gitlab/chat/show/tell.yaml
         grouse/gitlab/files/get.yaml
         grouse/gitlab/grouse.yaml
 
@@ -203,9 +204,13 @@ To add the agent:
             approvers: "${job.meta.approvers}"
             within: "${job.meta.within || '7d'}"
             asker: "${input.asker.email}"
-            request: "${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') + m.text).join('\\n')}"
+            request: >-
+              ${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') +
+              m.text).join('\n')}
     tools:
-      orders: { machine: toolkits/orders/toolkit.yaml, when: "${input.asker.scopes.includes('orders:read')}" }
+      orders:
+        machine: toolkits/orders/toolkit.yaml
+        when: "${input.asker.scopes.includes('orders:read')}"
       change_file:
         call: grouse/gitlab/repository/commits/create
         input: { project: group/orders }
@@ -252,6 +257,7 @@ Common changes
   answer in one channel with other toolkits         a second agent and conversation, and a rule in the router
   answer some messages with steps of its own        a keyed statechart, and a rule in the router
   answer some messages that do not name it          overhear: true, a rule in the router, and a filter stage
+  do something with each opened issue               overhear: true, and a rule in the router on opened
   clean a reply before it is posted outside a DM    a redact stage in conversation.yaml
   do something at a time                            a schedule under schedules/
   say what it is doing while it works               the agent's system text: when to use its tool progress
@@ -262,17 +268,56 @@ Common changes
 - To send a channel's messages to a machine of your own, such as `deploys.yaml` in `.packs/bot/pages/bot-design.txt` under Asking a person, add a rule before the conversation's in the router, and `send:deploys` to its `allow:`. Write `receive: [grouse/slack/grouse]` in your machine, so no other location starts it:
 
       message:
-        - when: "${event.data.place === '#deploys' && !event.data.change && !event.data.unaddressed}"
-          send: { to: { at: deploys, key: "${event.data.chat}" }, event: message, data: "${event.data}" }
+        - when: >-
+            ${event.data.place === '#deploys' && !event.data.unaddressed &&
+            !event.data.change}
+          send:
+            to: { at: deploys, key: "${event.data.chat}" }
+            event: message
+            data: "${event.data}"
         - when: "${!event.data.unaddressed && !event.data.change}"
-          send: { to: { at: conversation, key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}" }, event: message, data: "${event.data}" }
+          send:
+            to:
+              at: conversation
+              key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}"
+            event: message
+            data: "${event.data}"
 
 - To answer in one channel with a second agent, copy `conversation.yaml` to a file such as `team/conversation.yaml`, and change `agents/assistant` in it to `agents/team`. Write `receive: [team/conversation]` in `agents/team.yaml`, and send that channel's messages to `team/conversation` from the router, with a key that ends `:team`, and `send:team/conversation` to the router's `allow:`.
 - An agent that includes `.packs/bot/agent.yaml` takes calls only from `conversation`. When a second conversation, such as a copy at `deploys.yaml`, calls the same agent, the agent writes its own `receive:` naming both, as `receive: [conversation, deploys]`, or the call is refused.
 - To answer Slack messages that do not name the bot, add `input: { overhear: true }` to the router's job. A channel's message outside a thread, or a reply in a thread the bot has said something in, then comes with `unaddressed: true`, which the router's `when:` drops until you change it.
-- To answer some of those, add a stage that calls a filter to the turn in `conversation.yaml`, as its comment shows, and place `.packs/bot/filters/words.yaml`, or write an agent that includes `.packs/bot/filters/model.yaml`.
-- To clean a reply posted outside a direct message, add a stage that calls a redactor of your own, as the comment in `conversation.yaml` shows, and `send:redact` to the turn's `allow:`. The model still sees every tool's whole result.
+- To answer some of those, place a filter: write `include: .packs/bot/filters/words.yaml` in `filters/words.yaml`, or an agent that includes `.packs/bot/filters/model.yaml`. In `conversation.yaml`, add `send:filters/words` to the turn's `allow:`, and this stage to its `stages:`:
+
+      filter:
+        when: "${input.messages.every((m) => m.unaddressed)}"
+        job:
+          call: filters/words
+          input: { text: "${input.messages.at(-1).text}", words: [build] }
+
+- Give the stage `asker` this `when:`. When the filter gives false, the asker is skipped, and with it the prompt and the answer:
+
+      when: "${stages.filter.skipped || stages.filter.output.reply.answer}"
+
+- To clean a reply posted outside a direct message, write a redactor of your own at `redact.yaml`, which takes `{ text }` and gives the text to post. Add `send:redact` to the turn's `allow:`, and this stage to its `stages:`. The model still sees every tool's whole result:
+
+      redact:
+        when: "${input.messages[0].place !== 'dm'}"
+        job: { call: redact, input: { text: "${stages.answer.output.reply || ''}" } }
+
+- Give the turn's `output:` this `reply:`, in place of its own:
+
+      reply: "${stages.redact.skipped ? (stages.answer.output || {}).reply : stages.redact.output}"
+
 - To hear every public issue and comment on GitLab or Jira, add `overhear: true` to the listener's input, and to wait until an opened issue is finished, `settle: 2m`. On GitLab, `group: <path>` reads every project of a group with one ask.
+- To send each opened issue to a machine of your own, such as `triage.yaml`, add `overhear: true` to the listener's input, and a rule before the conversation's in the router, with `send:triage` in its `allow:`. A comment has no `opened`, so it does not go there:
+
+      message:
+        - when: "${event.data.opened}"
+          send:
+            to: { at: triage, key: "${event.data.chat}" }
+            event: message
+            data: "${event.data}"
+
 - To ask other people about one tool, give it its own `meta:`, as `meta: { channel: "#infra", approvers: "infra:approve", within: 1h }`. The agent's hook asks in that channel. A tool with `approve: true` and no `meta:` is denied, since the hook cannot be filled in.
 - To post from a machine, call the bot's `chat/post` with `{ in, text }`, as `.packs/bot/pages/bot-design.txt` shows under The packs' calls.
 - To find people somewhere else, write `people/find.yaml` as a machine of your own that takes `{ service, user, name, email }` and gives `{ name, email, scopes }`.
@@ -282,15 +327,36 @@ Common changes
 With a model
 ------------
 
-The packs need no model to run, and a model can change the project for you. A
-project's `.mcp.json` starts `corbie mcp --allow test` for a model that reads
-it, such as Claude Code, which asks once before it starts it. Start it in the
-project, and ask for what the bot should do.
+The packs need no model to run, and a model can change the project for you.
+Connect it to Corbie as `corbie manual first-machine` says, with
+`corbie mcp --allow test --allow add`, start it in the project, and ask for
+what the bot should do. The project's `AGENTS.md` tells it to read Corbie's manual and
+these pages.
 
-The project's `AGENTS.md` names `.packs/bot/AGENTS.md`, which tells the model
-how a project is changed and which pages to read. The model checks what it
-writes with `corbie test`, and gives you the commands that start the bot. A
-model does not run `corbie add`: you do.
+A model that changes the project:
+
+1. Reads this page, `.packs/bot/pages/bot-design.txt`, the project's files and the notes in its `AGENTS.md`.
+2. Reads `corbie manual definitions`, `agent`, `scripts` and `permissions`, and the page of each machine type and plugin it uses, so it guesses no field.
+3. In a new project, asks you who the bot is for and what each person may do, what it does first, who approves a tool that changes something and where, and which model the agent uses and the secret that holds its key.
+4. Writes the files, each change as Common changes above gives it, and runs each script that needs no secret with `corbie test`, then `corbie test .`.
+5. Tells you each file it added or changed and why, what each job is allowed, who each toolkit is offered to, and the commands that set the secrets and submit the project.
+
+A model runs `corbie add` with a pack's name to add a pack the project needs,
+and tells you which. A bare `corbie add`, which takes the packs' newer files,
+and `corbie run submit .` are yours. What it writes follows the pages and these
+rules:
+
+- A scope is named `<toolkit>:<what>`, as `orders:read` and `orders:approve`.
+- A tool that changes something has `approve: true`, and a `call:` has an `input:` that fixes what the model must not choose.
+- For people with no email, the approval's `asker:` is `"${input.asker.email || input.messages[0].service + ':' + input.messages[0].user}"`, so nobody approves their own request.
+- A script does the one job that names it, and never chooses its work from an input field such as `do`.
+- A script's lines are at most 100 characters, and its functions about 20 lines, each with a one-line comment. Code two scripts share is a library both jobs list in `files:`, as in `.packs/telegram/`.
+- A step that can fail or be tried again alone, that a person looks for in the record, or that needs other permissions is a stage or a state, not code in a script.
+- An expression reads a value and picks one, and a script computes, so a long expression goes in a script.
+- Each job's `allow:` lists only what the job needs.
+- The model never asks for a secret's value or writes one in a file. It gives you `corbie client secret set <NAME> --at /my-bot/<location>`, at the machine that uses the secret or its toolkit's directory.
+- What a later reader needs that the files do not say, such as what a toolkit is for, is a line under Notes in `AGENTS.md`.
+- When `corbie add` names your files that are not as a pack starts them, the model compares each with the pack's `starter/` file you give it, tells you what each difference does, and changes nothing until you choose.
 
 The Slack app
 -------------
@@ -389,3 +455,4 @@ Reference
   corbie manual agent                 an agent's tools, toolkits and when:
   corbie manual toolkit               a toolkit's fields, and its tools
   corbie manual schedules             a machine that runs at a time
+  corbie manual first-machine         connecting a model to Corbie with corbie mcp

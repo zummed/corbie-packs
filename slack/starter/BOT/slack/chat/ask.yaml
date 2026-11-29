@@ -4,7 +4,7 @@
 # elsewhere that calls it, or whose hook is the approval, such as a statechart
 # with an approve: job, calls it from its own location, which must be added to
 # receive:, or the call is refused. It takes close from the ballot, and calls
-# the lookup at `lookup` for who answered, and its service's part at `show`.
+# the lookup at `lookup` for who answered, and its service's ask, tell and close under `show`.
 include: .packs/bot/chat/ask.yaml
 receive: [answers, agents/*, ballot]
 input:

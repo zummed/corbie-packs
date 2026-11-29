@@ -239,12 +239,14 @@ func TestGitLabGroupIsAskedOnce(t *testing.T) {
 	}
 }
 
-// With overhear, a comment that does not name the bot is sent marked
-// unaddressed, and the starting router drops it.
+// With overhear, an opened issue and a comment that do not name the bot are
+// sent marked unaddressed, and the starting router drops them. The issue's
+// message is marked opened, and a comment's is not.
 func TestGitLabOverheardCommentIsUnaddressed(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
 	gitlabProject(t, w, gl, "{ projects: [group/project], overhear: true }", nil)
+	gl.issue("group/project", 8)
 	gl.comment("group/project", 7, 3, "please fix this")
 	gl.comment("group/project", 7, 2, "please, @bot")
 	tick(w, gl.asked)
@@ -253,9 +255,20 @@ func TestGitLabOverheardCommentIsUnaddressed(t *testing.T) {
 	if got := gl.said(); !slices.Equal(got, []string{"please,"}) {
 		t.Fatalf("the bot said %q", got)
 	}
-	m := listened(w, "message")
-	if len(m) < 2 || m[0]["text"] != "please fix this" || m[0]["unaddressed"] != true || m[1]["unaddressed"] != nil {
-		t.Fatalf("the listener sent %v", m)
+	var issue, comments []map[string]any
+	for _, m := range listened(w, "message") {
+		if m["chat"] == "group/project#8" {
+			issue = append(issue, m)
+		} else {
+			comments = append(comments, m)
+		}
+	}
+	if len(issue) != 1 || issue[0]["opened"] != true || issue[0]["unaddressed"] != true || issue[0]["text"] != "Broken build\n\nIt fails." {
+		t.Fatalf("the listener sent for the issue %v", issue)
+	}
+	if len(comments) != 2 || comments[0]["text"] != "please fix this" || comments[0]["unaddressed"] != true || comments[1]["unaddressed"] != nil ||
+		comments[0]["opened"] != nil || comments[1]["opened"] != nil {
+		t.Fatalf("the listener sent for the comments %v", comments)
 	}
 }
 
@@ -462,11 +475,13 @@ func TestGitLabOwnCommentIsMarkedOwn(t *testing.T) {
 }
 
 // A person's email is asked of GitLab once, and kept: two comments by one
-// person ask for it once.
+// person ask for it once. The email of a person the bot does not hear is not
+// asked for.
 func TestGitLabAsksOnceForAPersonsEmail(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
 	gitlabProject(t, w, gl, "", nil)
+	gl.comment("group/project", 7, 3, "not for the bot")
 	gl.comment("group/project", 7, 4, "@bot one")
 	tick(w, gl.asked)
 	w.until("the answer", func() bool { return len(gl.said()) >= 1 })
@@ -477,6 +492,9 @@ func TestGitLabAsksOnceForAPersonsEmail(t *testing.T) {
 	defer gl.mu.Unlock()
 	if got := slices.DeleteFunc(slices.Clone(gl.lookups), func(id int) bool { return id != 4 }); len(got) != 1 {
 		t.Errorf("bo's email was asked for %d times", len(got))
+	}
+	if slices.Contains(gl.lookups, 3) {
+		t.Errorf("GitLab was asked for the email of 3, who was not heard: %v", gl.lookups)
 	}
 	if m := listened(w, "message"); m[0]["email"] != "bo@example.com" || m[0]["name"] != "Bo" {
 		t.Errorf("the listener sent %v", m[0])
@@ -536,8 +554,9 @@ func TestGitLabLabelAndMilestoneChangesAreSent_UnverifiedThatGitLabMovesUpdatedA
 	}
 }
 
-// When GitLab answers 429, the listener asks again only once Retry-After has
-// passed, from where it stood, and loses nothing.
+// When GitLab answers 429, the round logs how long GitLab asks to wait and
+// does not fail, and the listener asks again only once Retry-After has passed,
+// from where it stood, and loses nothing.
 func TestGitLabWaitsAsGitLabAsks(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
@@ -558,8 +577,11 @@ func TestGitLabWaitsAsGitLabAsks(t *testing.T) {
 	}
 	w.set(w.now().Add(200 * time.Second))
 	w.until("the answer", func() bool { return len(gl.said()) >= 1 })
-	if !slices.ContainsFunc(logged(w, "gitlab"), func(s string) bool { return strings.Contains(s, "429") && strings.Contains(s, "300s") }) {
+	if !slices.ContainsFunc(logged(w, "gitlab"), func(s string) bool { return strings.Contains(s, "429, and asks to wait 300s") }) {
 		t.Errorf("the listener logged %q", logged(w, "gitlab"))
+	}
+	if got := failures(w); len(got) != 0 {
+		t.Errorf("the failures are %q", got)
 	}
 }
 
@@ -593,7 +615,7 @@ func TestGitLabWaitsWhenFewAsksAreLeft(t *testing.T) {
 }
 
 // The router corbie add writes names no project, and its listener fails
-// saying what to give it, before GitLab is asked for an issue.
+// saying what to give it, and GitLab is never asked.
 func TestGitLabStartingRouterNamesNoProject(t *testing.T) {
 	gl := newGitLab(t)
 	w := newWorld(t)
@@ -605,6 +627,11 @@ func TestGitLabStartingRouterNamesNoProject(t *testing.T) {
 	w.until("the listener fails", func() bool {
 		return strings.Contains(strings.Join(failures(w), "\n"), "the GitLab listener reads nothing: give it projects:")
 	})
+	gl.mu.Lock()
+	defer gl.mu.Unlock()
+	if len(gl.trail) != 0 {
+		t.Errorf("GitLab was asked: %q", gl.trail)
+	}
 }
 
 // A project with no GITLAB_SITE: the listener fails, and its error names the

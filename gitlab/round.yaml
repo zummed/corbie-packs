@@ -1,0 +1,96 @@
+# One round of GitLab's listener, which listen.yaml runs as its child:
+#
+#   changes      lists the issues changed since the last round, and the opened issues waiting
+#   read         reads each of them: its notes and its changes
+#   sort         sorts them into messages and answers to hear, in order, and the next cursor
+#   people       reads the email of each person heard
+#   translate    emits each message and answer, with its person's email
+#
+# cursor.js holds the cursor: what changes reads by it, and the next one sort
+# gives. heard.js holds what sort hears of an issue read.
+#
+# `emit: translate` sends the listener each message and answer translate
+# emits. sort and translate read what strangers wrote, and hold no permission.
+# A round that hears nothing ends after sort. When one issue cannot be read,
+# sort is skipped and the round fails. When GitLab answers 429, changes gives
+# only wait, as long as GitLab asks, and the round gives the cursor it was
+# given, with wait as rest.
+flow: gitlab-listen-round
+description: Reads what changed on GitLab since the listener's last round.
+input:
+  cursor: "any?"
+  people: map
+  projects: list
+  group: string
+  overhear: boolean
+  settle: string
+emit: translate
+stages:
+  changes:
+    job:
+      script: ./round/changes.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/cursor.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input:
+        site: "${values.GITLAB_SITE}"
+        cursor: "${input.cursor}"
+        projects: "${input.projects}"
+        group: "${input.group}"
+        settle: "${input.settle}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  read:
+    when: "${!stages.changes.output.wait}"
+    each: "${stages.changes.output.items}"
+    job:
+      script: ./round/read.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input:
+        site: "${values.GITLAB_SITE}"
+        item: "${item}"
+        from: "${stages.changes.output.from}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  sort:
+    when: "${stages.read.output.every((r) => !r.error)}"
+    job:
+      script: ./round/sort.js
+      files:
+        - .packs/gitlab/cursor.js
+        - .packs/gitlab/heard.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input:
+        cursor: "${input.cursor}"
+        changes: "${stages.changes.output}"
+        reads: "${stages.read.output}"
+        overhear: "${input.overhear}"
+  people:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/people.js
+      files: [.packs/gitlab/api.js]
+      input:
+        site: "${values.GITLAB_SITE}"
+        ids: "${stages.sort.output.people}"
+        known: "${input.people}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      timeout: 2m
+  translate:
+    when: "${stages.sort.output.busy}"
+    job:
+      script: ./round/translate.js
+      input: { heard: "${stages.sort.output.heard}", people: "${stages.people.output}" }
+output:
+  cursor: "${stages.sort.output?.cursor ?? input.cursor}"
+  people: "${stages.people.output ?? input.people}"
+  rest: "${stages.sort.output?.rest ?? stages.changes.output.wait}"

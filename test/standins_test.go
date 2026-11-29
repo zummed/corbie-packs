@@ -25,6 +25,42 @@ import (
 	"github.com/coder/websocket"
 )
 
+// standIn stands in for Telegram's scripts with one script that chooses its
+// work from input.do: hear for the listener, and post, ask, tell, close,
+// status, get and send for the calls. The listener is replaced by one that
+// runs the script with do: hear and, once it fails, rests; each call's script
+// runs it with its own do.
+func standIn(script string) map[string]string {
+	files := map[string]string{".packs/telegram/listen.yaml": standInListener, ".packs/telegram/standin.js": script}
+	for path, do := range map[string]string{
+		"chat/post.js": "post", "chat/status.js": "status", "files/get.js": "get", "files/send.js": "send",
+		"chat/show/ask.js": "ask", "chat/show/tell.js": "tell", "chat/show/close.js": "close",
+	} {
+		files[".packs/telegram/"+path] = "return (function (input) {\n" + dedent(script) +
+			"\n})(Object.assign({ do: \"" + do + "\" }, input))\n"
+	}
+	return files
+}
+
+// standInListener is Telegram's listener with its script stood in for.
+const standInListener = `
+	statechart: telegram-listen
+	receive: []
+	initial: hearing
+	states:
+	  hearing:
+	    job: { script: ./standin.js, input: { do: hear, cursor: "${states.hearing.output ? states.hearing.output.cursor : null}" } }
+	    on:
+	      message: { send: { to: parent, event: message, data: "${event.data}" } }
+	      stop: { send: { to: parent, event: stop, data: "${event.data}" } }
+	      answer: { send: { to: parent, event: answer, data: "${event.data}" } }
+	      done: hearing
+	      failed: resting
+	  resting:
+	    timers: { again: 1m }
+	    on: { again: hearing }
+`
+
 // pointed makes a project with a bot on a service whose scripts and
 // permissions name a stand-in, reached over a plain connection, with the
 // agent at agents/assistant standing in, testdata's people, and the directory

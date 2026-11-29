@@ -8,8 +8,8 @@ input: { issue: string }
 stages:
   read:
     job:
-      script: .packs/jira/jira.js
-      files: [.packs/jira/api.js, .packs/shared/thread.js]
-      input: { do: history, issue: "${input.issue}", site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}" }
+      script: .packs/jira/issue/comment/list.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js, .packs/shared/thread.js]
+      input: { site: "${values.JIRA_SITE}", email: "${values.JIRA_EMAIL}", issue: "${input.issue}" }
       allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
       timeout: 20s

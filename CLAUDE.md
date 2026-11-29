@@ -4,7 +4,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 
 ## Where to start
 
-- `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person uses it. `bot/AGENTS.md` is what a model is told. `README.md` is the front page on GitHub.
+- `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person or a model makes and changes a project. `README.md` is the front page on GitHub.
 - `slack/`, `telegram/`, `gitlab/`, `jira/`: a service's pack, its listener and calls. `shared/`: the pack of scripts the others use, which `corbie add` writes with a pack whose files name `.packs/shared/`.
 - `<pack>/starter/`: a pack's starting files, a project's first files, which hold no agent and no toolkit. `BOT` in a path or a text there is the bot's name, which `corbie add --set BOT=<name>` writes, and `<service>/starter/BOT/<service>/` holds a service's router and placed calls.
 - `fixture/fixture.go`: what the tests use to make a project from the packs.
@@ -37,6 +37,16 @@ And these hold everywhere:
 - Nothing important lives in memory. Everything is in Corbie's store or the directory.
 - Security rests on a few rules that can be said in a sentence. Do not add a check where there is no real boundary, and do not add fiddly mechanism for a special case.
 - If a normal person would need a special config, package or key to set something up, the design is wrong.
+
+Scripts:
+
+- The packs are the example a model copies. Each job runs its own short script, beside the machine that names it, and no script chooses its work from an input field such as `do`.
+- Code that a pack's scripts share is a small library at the pack's top, which each job that loads it lists in `files:`: a service's API client, and its translation to and from the message mapping.
+- A text or a table a script reads is YAML beside it, which the script loads with `require`.
+- A step that can fail or be tried again alone, needs its own permissions or deserves a line in the record is a stage or a state. A listener is a statechart whose states are its steps.
+- An expression reads a value and picks one; a script computes.
+- A line is at most 100 characters, YAML included where it can be. A function is at most about 20 lines, with a plain name and a one-line comment.
+- A pure library has a check under `test/checks/`, which a test runs.
 
 ## Writing
 

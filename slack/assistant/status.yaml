@@ -7,7 +7,8 @@ input: { in: string, text: string }
 stages:
   status:
     job:
-      script: .packs/slack/slack.js
-      input: { do: status, in: "${input.in}", text: "${input.text}" }
+      script: .packs/slack/assistant/status.js
+      files: [.packs/slack/api.js]
+      input: { in: "${input.in}", text: "${input.text}" }
       allow: ["secret:SLACK_TOKEN@net:slack.com"]
       timeout: 20s

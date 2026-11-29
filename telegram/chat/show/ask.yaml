@@ -1,0 +1,17 @@
+# Posts `text` in the chat `in` with a button for each of `choices`.
+# Only the pack's question, chat/ask, calls it.
+flow: telegram-chat-show-ask
+description: Posts a question on Telegram with a button for each choice.
+input: { in: string, text: string, choices: list, question: string }
+stages:
+  ask:
+    job:
+      script: .packs/telegram/chat/show/ask.js
+      files: [.packs/telegram/api.js, .packs/telegram/text.js, .packs/shared/thread.js]
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
+      allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
+      restart: { limit: 2 }

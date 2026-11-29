@@ -10,8 +10,17 @@ input:
 stages:
   note:
     job:
-      script: .packs/gitlab/gitlab.js
-      files: [.packs/gitlab/api.js, .packs/shared/rich.js]
-      input: { do: note, project: "${input.project}", iid: "${input.iid}", body: "${input.body}", site: "${values.GITLAB_SITE}" }
+      script: .packs/gitlab/issues/notes/create.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+        - .packs/shared/rich.js
+      input:
+        project: "${input.project}"
+        iid: "${input.iid}"
+        body: "${input.body}"
+        site: "${values.GITLAB_SITE}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       restart: { limit: 2 }

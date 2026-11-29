@@ -1,0 +1,20 @@
+# Writes `text` as a comment on the issue `in`, its key in any case or its ID, with a
+# line for each of `choices` that holds the choice and the question's key.
+# Only the pack's question, chat/ask, calls it.
+flow: jira-chat-show-ask
+description: Asks a question in a comment on a Jira issue.
+input: { in: string, text: string, choices: list, question: string }
+stages:
+  ask:
+    job:
+      script: .packs/jira/chat/show/ask.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js, .packs/jira/wiki.js, .packs/shared/rich.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+      restart: { limit: 2 }

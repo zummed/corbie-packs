@@ -34,7 +34,7 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 		allow: ["send:/project/**"]
 		stages:
 		  send: { job: { send: { to: { at: /project/conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
-		  call: { job: { call: { at: /project/agents/assistant }, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
+		  call: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
 		  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
 		output: ${stages.after.output}
 	`, "echo.js": "return input"})
@@ -93,11 +93,11 @@ func TestTapReachesOnlyAWaitingQuestion(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": oneMessage,
-		"agents/asker.yaml":           telegramAsker,
-		"people/find.yaml":            telegramFind,
-		"people/scopes.yaml":          "bob@example.com: { name: bob, scopes: [house:approve] }\n",
+		"agents/asker.yaml":  telegramAsker,
+		"people/find.yaml":   telegramFind,
+		"people/scopes.yaml": "bob@example.com: { name: bob, scopes: [house:approve] }\n",
 	})
+	write(t, dir, standIn(oneMessage))
 	w.sync(dir)
 	w.until("the answer", func() bool { return sayings(t, w)["one"] != nil })
 	conversation := keyed(w, "conversation.yaml")["telegram:1:1:assistant"][0].ID
@@ -107,15 +107,15 @@ func TestTapReachesOnlyAWaitingQuestion(t *testing.T) {
 	w.tap(question, "2", "yes")
 	w.until("the question answered", func() bool { return w.show(id).HasEnded() })
 	w.until("its answers run ended", func() bool { return keyed(w, "answers.yaml")[key][0].HasEnded() })
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": `
+	write(t, dir, standIn(`
 		if (input.do === "hear") {
 		  if (input.cursor !== null) throw new Error("nothing more")
 		  emit("answer", { service: "telegram", question: "telegram:1:1:assistant", user: "2", choice: "yes" })
-		  emit("answer", { service: "telegram", question: "` + key + `", user: "2", choice: "no" })
+		  emit("answer", { service: "telegram", question: "`+key+`", user: "2", choice: "no" })
 		  return { cursor: 1 }
 		}
 		return {}
-	`})
+	`))
 	w.sync(dir)
 	w.until("both taps' runs ended", func() bool {
 		runs := keyed(w, "answers.yaml")

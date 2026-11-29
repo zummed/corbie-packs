@@ -1,3 +1,0 @@
-# The Slack part of the pack's question, which only the question calls.
-include: .packs/slack/chat/show.yaml
-receive: [grouse/slack/chat/ask]

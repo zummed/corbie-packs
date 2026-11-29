@@ -247,7 +247,7 @@ const houseToolkit = `
 	    description: Write a text in a person's Telegram chat, by the chat's ID.
 	    args: { chat: string, text: string }
 	    job:
-	      call: { at: grouse/telegram/chat/post }
+	      call: grouse/telegram/chat/post
 	      input: { in: "${args.chat}", text: "${args.text}" }
 	      allow: [send:grouse/telegram/chat/post]
 	      approve: true
@@ -1072,5 +1072,25 @@ func TestApprovalAnsweredDaysLater(t *testing.T) {
 	}
 	if n := len(keyed(w, "conversation.yaml")["telegram:1:1:assistant"]); n != 1 {
 		t.Errorf("%d conversations", n)
+	}
+}
+
+// A text that renders to nothing, a layout with no words, is not posted: the
+// post fails as it does for an empty text, and Telegram is sent nothing.
+func TestTelegramPostOfNoWordsFails(t *testing.T) {
+	tg := newTelegram(t)
+	w := newWorld(t)
+	w.sync(chatProject(t, w, tg, nil))
+	layout := "```blocks\n[{\"type\":\"divider\"}]\n```"
+	for _, text := range []string{"", layout} {
+		id := w.start(bot+"/telegram/chat/post.yaml", map[string]any{"in": "1", "text": text})
+		w.until("the post ended", func() bool { return w.show(id).HasEnded() })
+		run := w.show(id)
+		if run.Status != "failed" || !strings.Contains(run.Error, "there is nothing to post") {
+			t.Errorf("the post of %q ended %s: %s", text, run.Status, run.Error)
+		}
+	}
+	if slices.Contains(tg.methods, "sendMessage") {
+		t.Errorf("Telegram was sent a message: %v", tg.methods)
 	}
 }

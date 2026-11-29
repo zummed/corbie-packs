@@ -1,9 +1,16 @@
-# Telegram's listener, run as a child of a router: it asks for each new update.
-# It sends its parent message for each direct message, stop for /stop, and
-# answer for a tap on a question's button, which holds the question's key. The
-# Bot API keeps no history a bot can read, so the listener keeps each chat's
-# history in its output, and a new run of it starts with none. getUpdates never
-# gives the bot's own messages, so a history holds the person's messages only.
+# Telegram's listener, run as a child of a router. Each round has three steps:
+#
+#   polling        asks Telegram for the next update
+#   translating    gives it as a message, stop or answer, and keeps each chat's history
+#   dismissing     answers a tap that names no question
+#
+# The transition out of translating sends the router what it gave. The Bot API
+# keeps no history a bot can read, so the history is translating's output, and
+# a new run of the listener starts with none.
+#
+# A failed poll rests a minute, then asks again from the same offset. A failed
+# translation is tried twice more, then passed over: the next poll tells
+# Telegram it was heard.
 #
 # `receive: []` refuses a send from any location, which could otherwise
 # address this run by its ID, so what it sends its parent came from Telegram.
@@ -12,25 +19,47 @@ description: Sends its parent each Telegram message, button press and stop meant
 title: Telegram listener
 receive: []
 input: { type: object, additionalProperties: false }   # it takes no input, such as overhear
-initial: hearing
+initial: polling
 states:
-  hearing:
+  polling:
     job:
-      script: ./telegram.js
-      input:
-        do: hear
-        token: TELEGRAM_TOKEN
-        cursor: "${states.hearing.output ? states.hearing.output.cursor : null}"
-        failing: "${states.hearing.output ? states.hearing.output.failing : null}"
-        chats: "${states.hearing.output ? states.hearing.output.chats : null}"
+      script: ./listen/poll.js
+      files: [./api.js]
+      input: { offset: "${states.polling.output?.next ?? null}" }
       allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
       timeout: 2m
     on:
-      message: { send: { to: parent, event: message, data: "${event.data}" } }
-      stop: { send: { to: parent, event: stop, data: "${event.data}" } }
-      answer: { send: { to: parent, event: answer, data: "${event.data}" } }
-      done: hearing
+      done: [{ go: translating, when: "${event.data.update !== null}" }, polling]
       failed: resting
+  translating:
+    job:
+      script: ./listen/translate.js
+      files: [./message.js, ./chats.js, ./text.js, .packs/shared/thread.js]
+      input:
+        update: "${states.polling.output.update}"
+        chats: "${states.translating.output?.chats ?? null}"
+      restart: { limit: 2, delay: 1s }
+    on:
+      done:
+        - when: "${event.data.kind === 'message'}"
+          send: { to: parent, event: message, data: "${event.data.data}" }
+          go: polling
+        - when: "${event.data.kind === 'stop'}"
+          send: { to: parent, event: stop, data: "${event.data.data}" }
+          go: polling
+        - when: "${event.data.kind === 'answer'}"
+          send: { to: parent, event: answer, data: "${event.data.data}" }
+          go: polling
+        - { when: "${event.data.kind === 'dismiss'}", go: dismissing }
+        - polling
+      failed: polling
+  dismissing:
+    job:
+      script: ./listen/dismiss.js
+      files: [./api.js]
+      input: "${states.translating.output.data}"
+      allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
+    on: { done: polling, failed: polling }
   resting:
     timers: { again: 1m }
-    on: { again: hearing }
+    on: { again: polling }

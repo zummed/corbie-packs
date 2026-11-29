@@ -5,4 +5,7 @@ description: The servers. Their state, and restarting one.
 instructions: { include: ./infra.md }
 tools:
   vm_status: { call: toolkits/infra/status }
-  restart: { call: toolkits/infra/restart, approve: true, meta: { channel: "#infra", approvers: "infra:approve", within: 1h } }
+  restart:
+    call: toolkits/infra/restart
+    approve: true
+    meta: { channel: "#infra", approvers: "infra:approve", within: 1h }

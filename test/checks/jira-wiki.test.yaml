@@ -1,0 +1,9 @@
+# Checks .packs/jira/wiki.js alone, at a project's top:
+# corbie test jira-wiki.test.yaml
+test: jira-wiki.js
+files:
+  - .packs/jira/wiki.js
+  - .packs/shared/rich.js
+cases:
+  checks:
+    expect: { output: 11 checks passed }

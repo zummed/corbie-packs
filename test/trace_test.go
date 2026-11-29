@@ -81,7 +81,7 @@ func traceHelper(address, system string) map[string]string {
 			    description: Write a text in a person's Telegram chat, by the chat's ID.
 			    args: { chat: string, text: string }
 			    job:
-			      call: { at: grouse/telegram/chat/post }
+			      call: grouse/telegram/chat/post
 			      input: { in: "${args.chat}", text: "${args.text}" }
 			      allow: [send:grouse/telegram/chat/post]
 			      approve: true
@@ -109,7 +109,7 @@ func traceProject(t *testing.T, w *world, messages ...map[string]any) (string, *
 	dir := copyStarter(t)
 	model, address := toolModel(t, "done: told bob", openClockTell()...)
 	files := traceHelper(address, "You help alice.")
-	files[".packs/telegram/telegram.js"] = heard(messages...)
+	maps.Copy(files, standIn(heard(messages...)))
 	files["people/find.yaml"] = telegramFind
 	write(t, dir, files)
 	return dir, model
@@ -375,22 +375,22 @@ func TestNoModelFlowAgentIsFollowed(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("2", "deploy now", 12)),
-		"people/find.yaml":            telegramFind,
+		"people/find.yaml": telegramFind,
 		"agents/assistant.yaml": `
 			flow: desk
 			input: { messages: list, medium: string, format: "any?", asker: map, thread: "any?", attachments: "any?", conversation: "any?" }
 			allow: [send:grouse/telegram/chat/post, send:grouse/telegram/chat/ask]
 			stages:
 			  ack:
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${input.messages[0].chat}", text: "asking alice about ${input.messages[0].text}" } }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${input.messages[0].chat}", text: "asking alice about ${input.messages[0].text}" } }
 			  question:
 			    job:
-			      call: { at: grouse/telegram/chat/ask }
+			      call: grouse/telegram/chat/ask
 			      input: { in: "1", text: "${input.asker.name} asks: ${input.messages[0].text}. Allow?", choices: ["yes", "no"], approvers: "messages:approve" }
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,
 	})
+	write(t, dir, standIn(heard(from("2", "deploy now", 12))))
 	os.Remove(filepath.Join(dir, "agents/helper.yaml"))
 	os.Remove(filepath.Join(dir, "agents/team.yaml"))
 	receipt := w.syncAt(w.Client, dir, project)
@@ -465,13 +465,12 @@ func readFile(t *testing.T, dir, name string) string {
 
 // A flow agent deleted while its question waits: the submit cancels the agent
 // and, with it, the question it called. The asker is told the answer failed,
-// and a later message that the bot has no agent yet; the failed turn names the
-// agent's location.
+// and is told the same of a later message; the failed turn names the agent's
+// location.
 func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
 	write(t, dir, map[string]string{
-		".packs/telegram/telegram.js": heard(from("2", "deploy now", 12)),
 		"agents/assistant.yaml": `
 			flow: desk
 			input: { messages: list, medium: string, format: "any?", asker: map, thread: "any?", attachments: "any?", conversation: "any?" }
@@ -479,11 +478,12 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 			stages:
 			  question:
 			    job:
-			      call: { at: grouse/telegram/chat/ask }
+			      call: grouse/telegram/chat/ask
 			      input: { in: "1", text: "bob asks: ${input.messages[0].text}. Allow?", choices: ["yes", "no"], approvers: "messages:approve" }
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,
 	})
+	write(t, dir, standIn(heard(from("2", "deploy now", 12))))
 	w.sync(dir)
 	question := w.question(map[string]bool{})
 	desk := stubs(t, w, "desk")[0].ID
@@ -500,7 +500,7 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 	}
 	w.until("the asker told", func() bool { return sayings(t, w)["That could not be answered."] != nil })
 	w.sendTo("conversation.yaml", key("2", "2"), "message", from("2", "again", 13))
-	w.until("the asker told there is no agent", func() bool { return sayings(t, w)["This bot has no agent yet."] != nil })
+	w.until("the asker told again", func() bool { return posts(t, w, "That could not be answered.") == 2 })
 	failed := false
 	for _, run := range stubs(t, w, "turn") {
 		failed = failed || strings.Contains(w.show(run.ID).Error, "agents/assistant")
@@ -643,7 +643,7 @@ func TestMissingModelSecretIsNamed(t *testing.T) {
 	dir := copyStarter(t)
 	_, address := toolModel(t, "hi", openClockTell()...)
 	files := traceHelper(address, "You help alice.")
-	files[".packs/telegram/telegram.js"] = heard(from("1", "hello", 10))
+	maps.Copy(files, standIn(heard(from("1", "hello", 10))))
 	write(t, dir, files)
 	receipt := w.syncAt(w.Client, dir, project)
 	if !strings.Contains(fmt.Sprint(receipt.Tree.Missing), "TEST_KEY") {

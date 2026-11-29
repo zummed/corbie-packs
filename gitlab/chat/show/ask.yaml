@@ -1,0 +1,22 @@
+# Writes `text` as a comment on the issue `in`, project#iid, that asks for a choice.
+# Only the pack's question, chat/ask, calls it.
+flow: gitlab-chat-show-ask
+description: Asks a question in a comment on a GitLab issue.
+input: { in: string, text: string, choices: list, question: string }
+stages:
+  ask:
+    job:
+      script: .packs/gitlab/chat/show/ask.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input:
+        in: "${input.in}"
+        text: "${input.text}"
+        choices: "${input.choices}"
+        question: "${input.question}"
+        site: "${values.GITLAB_SITE}"
+      allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
+      restart: { limit: 2 }

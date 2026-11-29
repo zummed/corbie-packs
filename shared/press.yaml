@@ -14,13 +14,23 @@ allow: ["send:${input.lookup}"]
 stages:
   who:
     job:
-      call: { at: "${input.lookup}" }
-      input: { service: "${input.answer.service || ''}", user: "${input.answer.user || ''}", name: "${input.answer.name || ''}", email: "${input.answer.email || ''}" }
+      call: "${input.lookup}"
+      input:
+        service: "${input.answer.service || ''}"
+        user: "${input.answer.user || ''}"
+        name: "${input.answer.name || ''}"
+        email: "${input.answer.email || ''}"
+  # When the lookup failed, the press could not be checked, and does not count.
+  unchecked:
+    when: "${stages.who.failed}"
+    job: { script: ./unchecked.js, input: { answer: "${input.answer}" } }
   judge:
     job:
       script: ./press.js
-      input: { answer: "${input.answer}", who: "${stages.who.output}", approvers: "${input.approvers}", asker: "${input.asker || ''}", choices: "${input.choices}" }
-output: >-
-  ${stages.who.failed
-    ? { answer: input.answer, choice: input.answer.choice, by: input.answer.name || input.answer.user, counts: false, tell: 'Your answer could not be checked, so it does not count.' }
-    : stages.judge.output}
+      input:
+        answer: "${input.answer}"
+        who: "${stages.who.output}"
+        approvers: "${input.approvers}"
+        asker: "${input.asker || ''}"
+        choices: "${input.choices}"
+output: ${stages.unchecked.output ?? stages.judge.output}

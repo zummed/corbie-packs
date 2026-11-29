@@ -1,14 +1,19 @@
-# Slack's listener, run as a child of a router: it listens over Socket Mode, so
-# nothing on the internet connects to this computer. It sends its parent
-# message for a direct message and a message naming the bot, and with overhear,
-# for a channel's message outside a thread and a reply in a thread the bot has
-# said something in, marked unaddressed. Each message carries the sender's name
-# and email, which Slack gives with the scopes users:read and users:read.email,
-# what its thread held before it as history, and complete. An emoji a person
-# adds to a message is sent as message with change: reaction. A press of
-# Slack's stop button under a thread is sent as stop, and a press of a
-# question's button as answer. A job ends after four minutes, and the next
-# connects again. An event Slack sends again is sent once.
+# Slack's listener, run as a child of a router. It listens over Socket Mode, so
+# nothing on the internet connects to this computer. One job, hearing, holds
+# the connection for four minutes and sends what Slack sends on it:
+#
+#   message    a direct message, and a message that names the bot
+#   message    with overhear, a channel's message outside a thread
+#   message    with overhear, a reply in a thread the bot has said something in
+#   message    an emoji a person adds to a message, with change: reaction
+#   stop       a press of Slack's stop button under a thread
+#   answer     a press of a question's button
+#
+# A message overheard is marked unaddressed. Each message carries the sender's
+# name and email, which Slack gives with the scopes users:read and
+# users:read.email, what its thread held before it as history, and complete.
+# An event Slack sends again is sent once. The next job connects again, and
+# after a failed job the listener waits a minute.
 #
 # `receive: []` refuses a send from any location, which could otherwise
 # address this run by its ID, so what it sends its parent came from Slack.
@@ -21,9 +26,16 @@ initial: hearing
 states:
   hearing:
     job:
-      script: ./slack.js
-      input: { do: hear, overhear: "${input.overhear || false}", cursor: "${states.hearing.output ? states.hearing.output.cursor : null}" }
-      allow: [net:wss-primary.slack.com, net:wss-backup.slack.com, "secret:SLACK_TOKEN@net:slack.com", "secret:SLACK_APP_TOKEN@net:slack.com"]
+      script: ./listen/hear.js
+      files: [./api.js, ./message.js, .packs/shared/thread.js]
+      input:
+        overhear: "${input.overhear || false}"
+        cursor: "${states.hearing.output?.cursor ?? null}"
+      allow:
+        - net:wss-primary.slack.com
+        - net:wss-backup.slack.com
+        - "secret:SLACK_TOKEN@net:slack.com"
+        - "secret:SLACK_APP_TOKEN@net:slack.com"
       timeout: 5m
     on:
       message: { send: { to: parent, event: message, data: "${event.data}" } }

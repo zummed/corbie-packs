@@ -22,8 +22,19 @@ states:
     on:
       message:
         - when: "${!!event.data.change}"
-          send: { to: { at: issue-log, key: "${event.data.chat}" }, event: change, data: "${event.data}" }
+          send:
+            to: { at: issue-log, key: "${event.data.chat}" }
+            event: change
+            data: "${event.data}"
         - when: "${!event.data.unaddressed && !event.data.own}"
-          send: { to: { at: conversation, key: "${'gitlab:' + event.data.chat + ':' + event.data.user + ':support'}" }, event: message, data: "${event.data}" }
+          send:
+            to:
+              at: conversation
+              key: "${'gitlab:' + event.data.chat + ':' + event.data.user + ':support'}"
+            event: message
+            data: "${event.data}"
       answer:
-        send: { to: { at: answers, key: "${event.data.question}" }, event: answer, data: "${event.data}" }
+        send:
+          to: { at: answers, key: "${event.data.question}" }
+          event: answer
+          data: "${event.data}"

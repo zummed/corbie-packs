@@ -55,7 +55,7 @@ func approvalProject(t *testing.T, w *world, address string) string {
 	removeListener(t, dir)
 	realAgent(t, dir, address)
 	write(t, dir, byTelegramID)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": heard()})
+	write(t, dir, standIn(heard()))
 	return dir
 }
 
@@ -66,6 +66,7 @@ const noModel = "http://127.0.0.1:1"
 // conversation gives it.
 func asking(text string) map[string]any {
 	return map[string]any{
+		"prompt":   "bob asks: " + text,
 		"messages": []any{map[string]any{"service": "telegram", "place": "dm", "chat": "2", "user": "2", "name": "Bob", "text": text}},
 		"medium":   "telegram",
 		"asker":    map[string]any{"name": "bob", "email": "bob@example.com", "scopes": []any{"messages"}},
@@ -82,12 +83,12 @@ func tellCarol() []llmstandin.ToolCall {
 }
 
 // did gives the input of each call a question made to its service's
-// chat/show, whose do is the one given, in order.
+// chat/show/<do>: ask, tell or close, in order.
 func (w *world) did(id, do string) []map[string]any {
 	w.t.Helper()
 	var out []map[string]any
 	for _, a := range w.ownAsks(id, instance.AskCall) {
-		if in, _ := a.Job.Input.(map[string]any); in["do"] == do {
+		if in, _ := a.Job.Input.(map[string]any); strings.HasSuffix(a.Location, "/chat/show/"+do) {
 			out = append(out, in)
 		}
 	}
@@ -249,7 +250,7 @@ func TestApprovedToolFails(t *testing.T) {
 	w := newWorld(t)
 	model, address := toolModel(t, "done", tellCarol()...)
 	dir := approvalProject(t, w, address)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": strings.Replace(heard(), `return { sent: [input.answers || ""] }`, `throw new Error("chat 3 is gone")`, 1)})
+	write(t, dir, standIn(strings.Replace(heard(), `return { sent: [input.answers || ""] }`, `throw new Error("chat 3 is gone")`, 1)))
 	w.sync(dir)
 	agent := w.start("agents/assistant.yaml", asking("tell carol hello"))
 	w.press(w.question(map[string]bool{}).ID, "1", "yes")
@@ -298,7 +299,7 @@ func asker(service, input string) string {
 		flow: asker
 		allow: [send:grouse/` + service + `/chat/ask]
 		stages:
-		  asking: { job: { call: { at: grouse/` + service + `/chat/ask }, input: ` + input + ` } }
+		  asking: { job: { call: grouse/` + service + `/chat/ask, input: ` + input + ` } }
 		output: ${stages.asking.output}
 	`
 }
@@ -329,6 +330,24 @@ func TestQuestionUnansweredWithinIsNo(t *testing.T) {
 	}
 	if closed := w.did(question.ID, "close"); len(closed) != 1 || closed[0]["said"] != "No one answered in time, so the answer is no." {
 		t.Errorf("the question was closed with %v", closed)
+	}
+}
+
+// A question with an empty approvers, which no scope holds, fails as it
+// starts, naming approvers, and posts nothing.
+func TestQuestionRefusesEmptyApprovers(t *testing.T) {
+	w := newWorld(t)
+	dir := approvalProject(t, w, noModel)
+	write(t, dir, map[string]string{"on/asker.yaml": asker("telegram", `{ in: "1", text: "Deploy?", choices: [yes, no], approvers: "" }`)})
+	receiveFrom(t, dir, "telegram", "on/*")
+	w.sync(dir)
+	id := w.start("on/asker.yaml", nil)
+	w.until("the asker done", func() bool { return w.show(id).HasEnded() })
+	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "/approvers") {
+		t.Errorf("the asker ended %s: %s", run.Status, run.Error)
+	}
+	if runs := w.at(bot + "/telegram/chat/show/ask.yaml"); len(runs) != 0 {
+		t.Errorf("the question was shown %d times", len(runs))
 	}
 }
 
@@ -434,7 +453,7 @@ func TestStatechartAsksForApproval(t *testing.T) {
 			        - over
 			  deploying:
 			    job:
-			      call: { at: ops/pipeline }
+			      call: ops/pipeline
 			      input: { project: "${'group/' + event.data.text.slice(7)}", ref: main }
 			      approve: true
 			    on: { done: started, failed: over }
@@ -496,9 +515,9 @@ func TestApprovalFromAChatGetsToTheApprover(t *testing.T) {
 	_, address := toolModel(t, "told", tellCarol()...)
 	dir := approvalProject(t, w, address)
 	write(t, dir, map[string]string{
-		router("telegram"):            fixture.Starting(bot)[router("telegram")],
-		".packs/telegram/telegram.js": heard(map[string]any{"service": "telegram", "place": "dm", "chat": "2", "user": "2", "name": "Bob", "text": "tell carol hello", "answers": "2:10"}),
+		router("telegram"): fixture.Starting(bot)[router("telegram")],
 	})
+	write(t, dir, standIn(heard(map[string]any{"service": "telegram", "place": "dm", "chat": "2", "user": "2", "name": "Bob", "text": "tell carol hello", "answers": "2:10"})))
 	w.sync(dir)
 	w.kept(router("telegram"))
 	w.press(w.question(map[string]bool{}).ID, "1", "yes")
@@ -644,8 +663,8 @@ func TestTelegramQuestionAnswersEachTap(t *testing.T) {
 }
 
 // The approval gives the question every field it requires but those its
-// placed file fixes, and nothing it does not take. Every service's chat/show
-// takes each field the question gives it.
+// placed file fixes, and nothing it does not take. Every service's
+// chat/show/ask, tell and close takes each field the question gives it.
 func TestApprovalFitsTheQuestion(t *testing.T) {
 	read := func(name string) map[string]any {
 		text, err := os.ReadFile(name)
@@ -673,18 +692,24 @@ func TestApprovalFitsTheQuestion(t *testing.T) {
 			t.Errorf("the question does not take %s, which the approval gives", field)
 		}
 	}
-	// Each call the question makes to chat/show, by the fields it gives.
-	var calls [][]string
+	// Each call the question makes, by the machine it calls under show and
+	// the fields it gives.
+	type call struct {
+		machine string
+		fields  []string
+	}
+	var calls []call
 	var walk func(states map[string]any)
 	walk = func(states map[string]any) {
 		for _, s := range states {
 			state := s.(map[string]any)
 			if job, _ := state["job"].(map[string]any); job != nil && job["call"] != nil {
-				var fields []string
+				at := job["call"].(string)
+				c := call{machine: strings.TrimPrefix(at, "${input.show}/")}
 				for field := range job["input"].(map[string]any) {
-					fields = append(fields, field)
+					c.fields = append(c.fields, field)
 				}
-				calls = append(calls, fields)
+				calls = append(calls, c)
 			}
 			if inner, ok := state["states"].(map[string]any); ok {
 				walk(inner)
@@ -695,14 +720,14 @@ func TestApprovalFitsTheQuestion(t *testing.T) {
 	if len(calls) != 5 {
 		t.Fatalf("the question calls chat/show %d times", len(calls))
 	}
-	shows, _ := filepath.Glob("../*/chat/show.yaml")
-	if len(shows) != len(fixture.Services()) {
-		t.Fatalf("the packs ship chat/show only at %v", shows)
-	}
-	for _, name := range shows {
-		takes := read(name)["input"].(map[string]any)
-		for _, fields := range calls {
-			for _, field := range fields {
+	for _, c := range calls {
+		shows, _ := filepath.Glob("../*/chat/show/" + c.machine + ".yaml")
+		if len(shows) != len(fixture.Services()) {
+			t.Fatalf("the packs ship chat/show/%s only at %v", c.machine, shows)
+		}
+		for _, name := range shows {
+			takes := read(name)["input"].(map[string]any)
+			for _, field := range c.fields {
 				if takes[field] == nil {
 					t.Errorf("%s does not take %s, which the question gives", name, field)
 				}
@@ -886,11 +911,11 @@ func TestApprovalAsksByTheHookOfEachCall(t *testing.T) {
 			  tell:
 			    description: Write a text in a person's Telegram chat.
 			    args: { chat: string, text: string }
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
 			  shout:
 			    description: Write a loud text in a person's Telegram chat.
 			    args: { chat: string, text: string }
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
 		`,
 		"agents/assistant.yaml": hooksOf(string(agent)),
 	})
@@ -934,7 +959,7 @@ func hooksOf(agent string) string {
 func TestApprovalPlaceThatFailsLeavesTheOthersAsking(t *testing.T) {
 	w := newWorld(t)
 	dir := approvalProject(t, w, noModel)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": `if (input.do === "ask" && input.in === "9") throw new Error("chat 9 is gone")` + "\n" + heard()})
+	write(t, dir, standIn(`if (input.do === "ask" && input.in === "9") throw new Error("chat 9 is gone")`+"\n"+heard()))
 	id := twoPlaces(w, dir, "9", "1")
 	question := w.posted("1")
 	w.until("the question in chat 9 to fail", func() bool {
@@ -959,7 +984,7 @@ func TestApprovalPlaceThatFailsLeavesTheOthersAsking(t *testing.T) {
 func TestApprovalNoPlaceAskedIsNo(t *testing.T) {
 	w := newWorld(t)
 	dir := approvalProject(t, w, noModel)
-	write(t, dir, map[string]string{".packs/telegram/telegram.js": `if (input.do === "ask") throw new Error("chat " + input.in + " is gone")` + "\n" + heard()})
+	write(t, dir, standIn(`if (input.do === "ask") throw new Error("chat " + input.in + " is gone")`+"\n"+heard()))
 	id := twoPlaces(w, dir, "8", "9")
 	w.until("the approval to end", func() bool { return w.show(id).HasEnded() })
 	run := w.show(id)

@@ -1,0 +1,17 @@
+# Writes `said` in a comment.
+# Only the pack's question, chat/ask, calls it.
+flow: jira-chat-show-close
+description: Closes a question on Jira.
+input: { sent: any, text: string, said: string, answer: "map?" }
+stages:
+  close:
+    job:
+      script: .packs/jira/chat/show/close.js
+      files: [.packs/jira/api.js, .packs/jira/issue.js, .packs/jira/wiki.js, .packs/shared/rich.js]
+      input:
+        site: "${values.JIRA_SITE}"
+        email: "${values.JIRA_EMAIL}"
+        sent: "${input.sent}"
+        said: "${input.said}"
+      allow: ["secret:JIRA_TOKEN@net:${values.JIRA_SITE}"]
+      restart: { limit: 2 }

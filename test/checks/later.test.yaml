@@ -1,0 +1,25 @@
+# Checks the minutes .packs/bot/later.js gives, at a project's top:
+# corbie test later.test.yaml
+test: .packs/bot/later.js
+cases:
+  ten minutes:
+    input: { minutes: 10, note: look again, message: { chat: "1" } }
+    expect: { output: { minutes: 10, message: { text: look again, later: 10, chat: "1" } } }
+  a part of a minute is rounded:
+    input: { minutes: 2.6, note: look again, message: {} }
+    expect: { output: { minutes: 3, message: { text: look again, later: 3 } } }
+  more than a day is a day:
+    input: { minutes: 5000, note: look again, message: {} }
+    expect: { output: { minutes: 1440, message: { text: look again, later: 1440 } } }
+  none is one:
+    input: { minutes: 0, note: look again, message: {} }
+    expect: { output: { minutes: 1, message: { text: look again, later: 1 } } }
+  below none is one:
+    input: { minutes: -3, note: look again, message: {} }
+    expect: { output: { minutes: 1, message: { text: look again, later: 1 } } }
+  a text is one:
+    input: { minutes: soon, note: look again, message: {} }
+    expect: { output: { minutes: 1, message: { text: look again, later: 1 } } }
+  no number is one:
+    input: { minutes: null, note: look again, message: {} }
+    expect: { output: { minutes: 1, message: { text: look again, later: 1 } } }

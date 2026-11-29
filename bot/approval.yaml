@@ -9,7 +9,8 @@
 #              a thread or a chat
 #   approvers  the scope a press needs to count
 #   within     how long it waits, by default 7d; no press in time is no
-#   asker      the email of the person who asked, or <service>:<their ID>, shown, and whose own press is refused
+#   asker      the email of the person who asked, or <service>:<their ID>, shown, and
+#              whose own press is refused
 #   request    what was asked, shown quoted
 #
 # Each question is given the ballot { at: ballot, key: <this run's ID> }, so
@@ -29,7 +30,9 @@ input:
 allow: [send:ballot]
 stages:
   brief:
-    job: { script: ./approval.js, input: { do: brief, job: "${input.job}", asker: "${input.asker || ''}", request: "${input.request}" } }
+    job:
+      script: ./approval/brief.js
+      input: { job: "${input.job}", asker: "${input.asker || ''}", request: "${input.request}" }
   question:
     each: "${input.ask}"
     job:
@@ -38,7 +41,7 @@ stages:
         input: { at: string, question: map }
         allow: ["send:${input.at}"]
         stages:
-          asking: { job: { call: { at: "${input.at}" }, input: "${input.question}" } }
+          asking: { job: { call: "${input.at}", input: "${input.question}" } }
         output: ${stages.asking.output}
       input:
         at: "${item.at}"
@@ -56,5 +59,5 @@ stages:
     job: { send: { to: { at: ballot, key: "${run.id}" }, event: over } }
   # The first answer that counts in any place.
   answer:
-    job: { script: ./approval.js, input: { do: answer, asked: "${stages.question.output}" } }
+    job: { script: ./approval/answer.js, input: { asked: "${stages.question.output}" } }
 output: ${stages.answer.output}

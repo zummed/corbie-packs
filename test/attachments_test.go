@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -114,7 +115,9 @@ func TestTelegramPhotoIsShownToTheModel(t *testing.T) {
 
 // Each item of an album is a message of its own, with its own caption, and
 // the text sent after it is heard once. The model is shown each photo once,
-// beside its caption, whether one turn or several answer them.
+// beside its caption, whether one turn or several answer them. A later turn's
+// thread holds the earlier captions as history, so the captions are counted
+// outside it.
 func TestTelegramAlbumItemsAreMessages(t *testing.T) {
 	tg := newTelegram(t)
 	w := newWorld(t)
@@ -146,6 +149,7 @@ func TestTelegramAlbumItemsAreMessages(t *testing.T) {
 	for _, c := range model.Calls {
 		shown += fmt.Sprint(c.Messages[len(c.Messages)-1])
 	}
+	shown = regexp.MustCompile(`(?s)<thread>.*?</thread>`).ReplaceAllString(shown, "")
 	for _, want := range []string{"before", "after", "thanks", one64, two64} {
 		if strings.Count(shown, want) != 1 {
 			t.Errorf("the model was shown %q %d times", want, strings.Count(shown, want))
@@ -189,6 +193,12 @@ func TestTelegramFilesAreSentAsReferences(t *testing.T) {
 	tg.dm(1, "", map[string]any{"media_group_id": "g1", "caption": "after", "photo": photo("A2", 9)})
 	tg.dm(1, "thanks")
 	w.sync(dir)
+	// Five updates are five polls of the listener, each message added to the
+	// conversation alone, and two or more turns: about 70 steps, which take
+	// longer than any other test's on a busy computer. Each part has its own
+	// wait.
+	w.until("the listener heard the five updates", tg.consumed)
+	w.until("the first reply", func() bool { return len(tg.texts("1")) >= 1 })
 	tg.waitFor(w, "1", "thanks")
 	want := []string{
 		"read this + notes.txt text/plain 18 D1",
@@ -257,9 +267,9 @@ func TestTelegramFilesSendSendsADocument(t *testing.T) {
 			allow: [send:grouse/telegram/files/get, send:grouse/telegram/files/send]
 			stages:
 			  made: { job: { script: ./made.js } }
-			  report: { job: { call: { at: grouse/telegram/files/send }, input: { in: "1", name: report.csv, file: "${stages.made.output}" } } }
-			  got: { job: { call: { at: grouse/telegram/files/get }, input: { attachments: [{ name: photo.jpg, type: image/jpeg, size: 8, id: P1 }] } } }
-			  photo: { job: { call: { at: grouse/telegram/files/send }, input: { in: "1", name: cat.jpg, file: "${stages.got.output[0].file}" } }, follows: [report] }
+			  report: { job: { call: grouse/telegram/files/send, input: { in: "1", name: report.csv, file: "${stages.made.output}" } } }
+			  got: { job: { call: grouse/telegram/files/get, input: { attachments: [{ name: photo.jpg, type: image/jpeg, size: 8, id: P1 }] } } }
+			  photo: { job: { call: grouse/telegram/files/send, input: { in: "1", name: cat.jpg, file: "${stages.got.output[0].file}" } }, follows: [report] }
 		`,
 		"agents/made.js": `return blobs.make("a,b\n1,2\n", { type: "text/csv" })`,
 	})
@@ -305,7 +315,7 @@ func uploading(t *testing.T, dir string) {
 			allow: [send:grouse/slack/files/upload]
 			stages:
 			  file: { job: { script: ./file.js } }
-			  upload: { job: { call: { at: grouse/slack/files/upload }, input: { in: "${input.in}", name: report.csv, file: "${stages.file.output}" } } }
+			  upload: { job: { call: grouse/slack/files/upload, input: { in: "${input.in}", name: report.csv, file: "${stages.file.output}" } } }
 			output: ${stages.upload.output}
 		`,
 		"on/file.js": `return blobs.make("a,b\n", { type: "text/csv" })`,
@@ -365,7 +375,7 @@ func TestSlackFilesGetDownloadsAFile(t *testing.T) {
 			input: { attachments: list }
 			allow: [send:grouse/slack/files/get]
 			stages:
-			  get: { job: { call: { at: grouse/slack/files/get }, input: { attachments: "${input.attachments}" } } }
+			  get: { job: { call: grouse/slack/files/get, input: { attachments: "${input.attachments}" } } }
 			  read: { job: { script: ./read.js, input: { files: "${stages.get.output}" } } }
 			output: ${stages.read.output}
 		`,

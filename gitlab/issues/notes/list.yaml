@@ -11,8 +11,12 @@ input:
 stages:
   read:
     job:
-      script: .packs/gitlab/gitlab.js
-      files: [.packs/gitlab/api.js, .packs/shared/types.js]
-      input: { do: notes, project: "${input.project}", iid: "${input.iid}", site: "${values.GITLAB_SITE}" }
+      script: .packs/gitlab/issues/notes/list.js
+      files:
+        - .packs/gitlab/api.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
+      input: { project: "${input.project}", iid: "${input.iid}", site: "${values.GITLAB_SITE}" }
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 20s

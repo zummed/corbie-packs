@@ -23,14 +23,14 @@ less .packs/bot/pages/bot-project.txt
 
 | Page | What it gives |
 |---|---|
-| `.packs/bot/pages/bot-project.txt` | making a project, what to run after a change, and the common changes |
+| `.packs/bot/pages/bot-project.txt` | making a project, what to run after a change, the common changes, and what a model does |
 | `.packs/bot/pages/bot-design.txt` | the runs that answer a message, what each machine takes and gives, and who may do what |
 
 A pack's starting files are under its `starter/` directory, and `corbie add` with no pack named adds a project's packs again from where they came.
 
 `corbie run submit .` in the project records it in Corbie as one tree, `/my-bot`, and starts a router for each service. A router's listener hears a message, and the router sends it to the conversation for that person and thread, which looks the person up and calls the agent with the toolkits their scopes allow. Each run names the run whose send or call started it, so a message can be followed to its agent, tools and approvals.
 
-A new project has no agent and no toolkit, and the packs need no model: an agent names its own, or is a machine with none. To have a model add them, start Claude Code or another model in the project and say what the bot should do. The project's `.mcp.json` gives it Corbie's manual and `corbie test`, and its `AGENTS.md` tells any model how the project is changed.
+A new project has no agent and no toolkit, and the packs need no model: an agent names its own, or is a machine with none. To have a model add them, connect it to Corbie as `corbie manual first-machine` says, start it in the project and say what the bot should do. The project's `AGENTS.md` tells it to read Corbie's manual and the packs' pages, and `bot-project.txt` says under With a model what it does.
 
 ## License
 
