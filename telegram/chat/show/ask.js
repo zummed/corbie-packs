@@ -6,7 +6,7 @@ const { bytes, fit } = require("../../text.js")
 
 // button gives a choice's button. Telegram takes at most 64 bytes in one.
 function button(choice) {
-  const text = choice[0].toUpperCase() + choice.slice(1)
+  const text = choice.slice(0, 1).toUpperCase() + choice.slice(1)
   const data = `${input.question} ${choice}`
   if (bytes(data) > 64) {
     const why = `the question's key with the choice ${text} is ${bytes(data)}`

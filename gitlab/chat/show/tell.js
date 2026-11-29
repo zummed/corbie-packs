@@ -4,5 +4,6 @@ const call = require("../../api.js").api(input.site)
 const { chatOf, comment } = require("../../issue.js")
 
 const text = String(input.text)
-comment(call, chatOf(input.sent.in), `${input.by}, ${text[0].toLowerCase()}${text.slice(1)}`)
+const told = `${input.by}, ${text.slice(0, 1).toLowerCase()}${text.slice(1)}`
+comment(call, chatOf(input.sent.in), told)
 return {}

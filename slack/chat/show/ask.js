@@ -6,7 +6,7 @@ const api = require("../../api.js")
 
 // button gives a choice's button. Slack takes at most 75 characters in its label.
 function button(choice, n) {
-  const label = (choice[0].toUpperCase() + choice.slice(1)).slice(0, 75)
+  const label = (choice.slice(0, 1).toUpperCase() + choice.slice(1)).slice(0, 75)
   const text = { type: "plain_text", text: label }
   return { type: "button", action_id: `choice-${n}`, text, value: `${input.question} ${choice}` }
 }
