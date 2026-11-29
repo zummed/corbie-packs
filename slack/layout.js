@@ -54,17 +54,27 @@ function drawn(c) {
   return { type: "data_visualization", title: c.title || c.y || "Chart", chart }
 }
 
+// fence gives the line that opens the code block a text ends inside, such as
+// ```js, or "" for a text that ends outside one.
+function fence(text) {
+  const fences = text.match(/^```.*$/gm) || []
+  return fences.length % 2 ? fences[fences.length - 1].slice(0, 100) : ""
+}
+
 // pieces cuts Markdown into texts of at most 12000 characters, each at a
-// line's end in its second half where there is one.
+// line's end in its second half where there is one. A cut inside a code block
+// closes the block, and the next text opens it again.
 function pieces(text) {
   const out = []
-  while (text.length) {
-    let at = text.length <= longest ? text.length : text.lastIndexOf("\n", longest - 1) + 1
-    if (at < longest / 2) at = Math.min(text.length, longest)
-    out.push(text.slice(0, at))
-    text = text.slice(at)
+  const room = longest - "\n```".length
+  while (text.length > longest) {
+    let at = text.lastIndexOf("\n", room - 1) + 1
+    if (at < longest / 2) at = room
+    const open = fence(text.slice(0, at))
+    out.push(open ? text.slice(0, at).replace(/\n?$/, "\n```") : text.slice(0, at))
+    text = (open && open + "\n") + text.slice(at)
   }
-  return out
+  return text ? out.concat(text) : out
 }
 
 // shown gives a text's parts as Slack shows them, each { markdown }, { chart }

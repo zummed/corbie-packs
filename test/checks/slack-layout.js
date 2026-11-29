@@ -8,6 +8,9 @@ function chart(type, label) {
 }
 
 const lines = layout.messages("a".repeat(7000) + "\n" + "b".repeat(7000))
+const code = "intro\n```js\n" + "let n = 1\n".repeat(1900) + "```\nend"
+const fenced = layout.messages(code).map((m) => m.plain)
+const fences = (s) => s.match(/^```/gm).length
 const drawn = layout.messages(chart("bar", "Jan"))[0]
 const table = layout.messages(chart("bar", "a label far longer than twenty"))[0]
 const charts = [chart("bar", "a"), chart("line", "b"), chart("pie", "c")]
@@ -17,6 +20,10 @@ const big = layout.messages("```blocks\n" + JSON.stringify(blocks) + "\n```")
 const checks = {
   "a short text is one message": [layout.messages("hello"), [{ plain: "hello" }]],
   "a long text is cut at a line's end": [lines.map((m) => m.plain.length), [7001, 7000]],
+  "a long code block is whole in each message": [fenced.map(fences), [2, 2]],
+  "a code block cut in two opens again as it began": [fenced[1].startsWith("```js\nlet n"), true],
+  "a cut code block keeps to 12000 characters": [fenced.every((s) => s.length <= 12000), true],
+  "a cut code block loses no line": [fenced.join("").match(/let n = 1/g).length, 1900],
   "a chart Slack draws is a block": [drawn.blocks.map((b) => b.type), ["data_visualization"]],
   "a chart Slack cannot draw has no block": [table.blocks, undefined],
   "a chart Slack cannot draw is its table": [table.plain.startsWith("**bar**\n\n| "), true],
