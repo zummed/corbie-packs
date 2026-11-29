@@ -22,7 +22,9 @@
 # `receive: []` refuses a send from any location, which could otherwise
 # address this run by its ID, so what it sends its parent came from Jira.
 statechart: jira-listen
-description: Sends its parent each Jira issue and comment meant for the bot, and each answer to a question.
+description: >-
+  Sends its parent each Jira issue and comment meant for the bot, and each
+  answer to a question.
 title: Jira listener
 receive: []
 input:

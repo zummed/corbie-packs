@@ -204,9 +204,13 @@ To add the agent:
             approvers: "${job.meta.approvers}"
             within: "${job.meta.within || '7d'}"
             asker: "${input.asker.email}"
-            request: "${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') + m.text).join('\\n')}"
+            request: >-
+              ${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') +
+              m.text).join('\n')}
     tools:
-      orders: { machine: toolkits/orders/toolkit.yaml, when: "${input.asker.scopes.includes('orders:read')}" }
+      orders:
+        machine: toolkits/orders/toolkit.yaml
+        when: "${input.asker.scopes.includes('orders:read')}"
       change_file:
         call: grouse/gitlab/repository/commits/create
         input: { project: group/orders }
@@ -264,10 +268,20 @@ Common changes
 - To send a channel's messages to a machine of your own, such as `deploys.yaml` in `.packs/bot/pages/bot-design.txt` under Asking a person, add a rule before the conversation's in the router, and `send:deploys` to its `allow:`. Write `receive: [grouse/slack/grouse]` in your machine, so no other location starts it:
 
       message:
-        - when: "${event.data.place === '#deploys' && !event.data.change && !event.data.unaddressed}"
-          send: { to: { at: deploys, key: "${event.data.chat}" }, event: message, data: "${event.data}" }
+        - when: >-
+            ${event.data.place === '#deploys' && !event.data.unaddressed &&
+            !event.data.change}
+          send:
+            to: { at: deploys, key: "${event.data.chat}" }
+            event: message
+            data: "${event.data}"
         - when: "${!event.data.unaddressed && !event.data.change}"
-          send: { to: { at: conversation, key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}" }, event: message, data: "${event.data}" }
+          send:
+            to:
+              at: conversation
+              key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}"
+            event: message
+            data: "${event.data}"
 
 - To answer in one channel with a second agent, copy `conversation.yaml` to a file such as `team/conversation.yaml`, and change `agents/assistant` in it to `agents/team`. Write `receive: [team/conversation]` in `agents/team.yaml`, and send that channel's messages to `team/conversation` from the router, with a key that ends `:team`, and `send:team/conversation` to the router's `allow:`.
 - An agent that includes `.packs/bot/agent.yaml` takes calls only from `conversation`. When a second conversation, such as a copy at `deploys.yaml`, calls the same agent, the agent writes its own `receive:` naming both, as `receive: [conversation, deploys]`, or the call is refused.
@@ -299,7 +313,10 @@ Common changes
 
       message:
         - when: "${event.data.opened}"
-          send: { to: { at: triage, key: "${event.data.chat}" }, event: message, data: "${event.data}" }
+          send:
+            to: { at: triage, key: "${event.data.chat}" }
+            event: message
+            data: "${event.data}"
 
 - To ask other people about one tool, give it its own `meta:`, as `meta: { channel: "#infra", approvers: "infra:approve", within: 1h }`. The agent's hook asks in that channel. A tool with `approve: true` and no `meta:` is denied, since the hook cannot be filled in.
 - To post from a machine, call the bot's `chat/post` with `{ in, text }`, as `.packs/bot/pages/bot-design.txt` shows under The packs' calls.

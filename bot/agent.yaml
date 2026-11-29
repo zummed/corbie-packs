@@ -9,7 +9,7 @@
 #   thread        the thread before the first of them, as text
 #   attachments   the files sent with the messages, as blobs
 #   medium        the service the reply is shown on: slack, telegram, gitlab, jira or console
-#   format        how to write for that service, which the agent's system text holds as ${input.format}
+#   format        how to write for that service; the agent's system text holds ${input.format}
 #   asker         { name, email, scopes } of the person asking, from the lookup
 #   conversation  the conversation so far
 #   post          the bot's chat/post for the service, which the tool progress calls

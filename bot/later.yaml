@@ -30,5 +30,8 @@ states:
     on: { done: waiting }
   waiting:
     timers: { due: "${states.setting.output.minutes + 'm'}" }
-    on: { due: { go: sent, send: { to: "${input.back}", event: message, data: "${states.setting.output.message}" } } }
+    on:
+      due:
+        go: sent
+        send: { to: "${input.back}", event: message, data: "${states.setting.output.message}" }
   sent: { end: done }

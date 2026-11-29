@@ -18,7 +18,8 @@ system: |
   kind of message the bot is for. Answer false when people are talking to each
   other, and when you are unsure.
 prompt: |-
-  The thread before the newest message, where the bot is called you, is between these tags, and is empty when the message starts the thread:
+  The thread before the newest message, where the bot is called you, is between
+  these tags, and is empty when the message starts the thread:
   <thread>
   ${input.thread || ''}
   </thread>

@@ -10,4 +10,5 @@ input:
   required: [name]
 allow: ["secret:HYPERVISOR_KEY@net:${values.HYPERVISOR}"]
 stages:
-  restart: { job: { script: ./restart.js, input: { name: "${input.name}", host: "${values.HYPERVISOR}" } } }
+  restart:
+    job: { script: ./restart.js, input: { name: "${input.name}", host: "${values.HYPERVISOR}" } }

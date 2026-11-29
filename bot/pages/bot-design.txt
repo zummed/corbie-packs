@@ -200,11 +200,24 @@ goes.
         on:
           message:
             when: "${!event.data.unaddressed && !event.data.change}"
-            send: { to: { at: conversation, key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}" }, event: message, data: "${event.data}" }
+            send:
+              to:
+                at: conversation
+                key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}"
+              event: message
+              data: "${event.data}"
           stop:
-            send: { to: { at: conversation, key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}" }, event: stop, data: "${event.data}" }
+            send:
+              to:
+                at: conversation
+                key: "${'slack:' + event.data.chat + ':' + event.data.user + ':assistant'}"
+              event: stop
+              data: "${event.data}"
           answer:
-            send: { to: { at: answers, key: "${event.data.question}" }, event: answer, data: "${event.data}" }
+            send:
+              to: { at: answers, key: "${event.data.question}" }
+              event: answer
+              data: "${event.data}"
 
 - A rule can only send. A send goes to a singleton's run, to a keyed run, which it starts, or to a transient location, where it starts a run with the message as its input. A post or a lookup is a call, so the conversation makes it.
 - An answer goes only to a run of `answers`, whatever the button holds, which sends it on only to the question that opened it.
@@ -476,7 +489,13 @@ presses yes.
         when: "${job.approve}"
         before:
           machine: .packs/bot/approval.yaml
-          input: { job: "${job}", ask: [{ at: grouse/slack/chat/ask, in: "${input.chat}" }], approvers: "deploy:approve", within: 1h, asker: "${input.email}", request: "${input.text}" }
+          input:
+            job: "${job}"
+            ask: [{ at: grouse/slack/chat/ask, in: "${input.chat}" }]
+            approvers: "deploy:approve"
+            within: 1h
+            asker: "${input.email}"
+            request: "${input.text}"
     initial: waiting
     states:
       waiting:
@@ -493,7 +512,9 @@ presses yes.
       telling:
         job:
           call: { at: grouse/slack/chat/post }
-          input: { in: "${input.chat}", text: "${event.name === 'done' ? 'Pipeline started.' : 'The pipeline did not start.'}" }
+          input:
+            in: "${input.chat}"
+            text: "${event.name === 'done' ? 'Pipeline started.' : 'The pipeline did not start.'}"
         on: { done: over, failed: over }
       over: { end: done }
 
@@ -544,7 +565,9 @@ may call it with `send:` for it in its `allow:`.
         timers: { due: "18:00 Europe/London" }
         on: { due: telling }
       telling:
-        job: { call: { at: grouse/telegram/chat/post }, input: { in: "123456789", text: The day is over. } }
+        job:
+          call: { at: grouse/telegram/chat/post }
+          input: { in: "123456789", text: The day is over. }
         on: { done: waiting, failed: waiting }
 
 `in` on Telegram is a chat's ID, and the bot can post only in a chat where

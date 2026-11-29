@@ -21,10 +21,16 @@ hooks:
         approvers: "${job.meta.approvers}"
         within: "${job.meta.within || '7d'}"
         asker: "${input.asker.email}"
-        request: "${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') + m.text).join('\\n')}"
+        request: >-
+          ${input.messages.map((m) => (m.later != null ? '(a reminder the bot set) ' : '') +
+          m.text).join('\n')}
 tools:
-  orders: { machine: toolkits/orders/toolkit.yaml, when: "${input.asker.scopes.includes('orders:read')}" }
-  infra: { machine: toolkits/infra/toolkit.yaml, when: "${input.asker.scopes.includes('infra:read')}" }
+  orders:
+    machine: toolkits/orders/toolkit.yaml
+    when: "${input.asker.scopes.includes('orders:read')}"
+  infra:
+    machine: toolkits/infra/toolkit.yaml
+    when: "${input.asker.scopes.includes('infra:read')}"
   change_file:
     call: grouse/gitlab/repository/commits/create
     input: { project: group/orders }

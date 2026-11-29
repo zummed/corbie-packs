@@ -324,11 +324,16 @@ func TestRouterChoosesAConversationByWords(t *testing.T) {
 	write(t, dir, standIn(heard(from("1", "please deploy the site", 10), from("1", "how are you", 11))))
 	conversation := readFile(t, dir, "conversation.yaml")
 	write(t, dir, map[string]string{"deploys.yaml": strings.ReplaceAll(conversation, "statechart: conversation", "statechart: deploys")})
-	setSite(t, dir, router("telegram"), "        when: \"${!event.data.change}\"\n        send:", ""+
-		"        - when: \"${/\\\\bdeploy\\\\b/i.test(event.data.text)}\"\n"+
-		"          send: { to: { at: deploys, key: \"${'telegram:' + event.data.chat + ':' + event.data.user + ':assistant'}\" }, event: message, data: \"${event.data}\" }\n"+
-		"        - when: \"${!event.data.change}\"\n"+
-		"          send:")
+	rule := "        when: \"${!event.data.change}\"\n" +
+		"        send:\n" +
+		"          to:\n" +
+		"            at: conversation\n" +
+		"            key: \"${'telegram:' + event.data.chat + ':' + event.data.user + ':assistant'}\"\n" +
+		"          event: message\n" +
+		"          data: \"${event.data}\"\n"
+	listed := "        - " + strings.ReplaceAll(strings.TrimPrefix(rule, "        "), "\n  ", "\n    ")
+	deploys := strings.ReplaceAll(strings.ReplaceAll(listed, "!event.data.change", "/\\\\bdeploy\\\\b/i.test(event.data.text)"), "at: conversation", "at: deploys")
+	setSite(t, dir, router("telegram"), rule, deploys+listed)
 	setSite(t, dir, router("telegram"), "allow: [send:conversation,", "allow: [send:deploys, send:conversation,")
 	w.sync(dir)
 	w.until("both answered", func() bool {
