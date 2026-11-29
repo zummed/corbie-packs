@@ -2,4 +2,6 @@
 flow: telegram-text-checks
 stages:
   check:
-    job: { script: ./telegram-text.js, files: [.packs/telegram/text.js] }
+    job:
+      script: ./telegram-text.js
+      files: [.packs/telegram/text.js, .packs/shared/thread.js]

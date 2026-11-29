@@ -10,6 +10,7 @@ const layout = [{ type: "header", text: { type: "plain_text", text: "Release" } 
   { type: "section", fields: [{ type: "mrkdwn", text: "a" }, { type: "mrkdwn", text: "b" }] }]
 const laid = "```blocks\n" + JSON.stringify(layout) + "\n```"
 const entries = (n) => Array.from({ length: n }, (_, i) => ({ line: "line " + i }))
+const emoji = [{ line: "😀".repeat(4001) }]
 const filed = [{ line: "a", attachments: [{ id: "1", name: "x.png" }] },
   { line: "b", attachments: [{ id: "1", name: "x.png" }, { id: "2", name: "y.csv" }] }]
 
@@ -40,6 +41,9 @@ const checks = {
   "a long history keeps its latest twenty": [thread.history(entries(25)).text.split("\n\n")[0],
     "line 5"],
   "a long history is not complete": [thread.history(entries(25)).complete, false],
+  "a history cut short starts with a whole emoji": [thread.history(emoji).text.slice(0, 3),
+    "…😀"],
+  "a cut inside an emoji moves before it": [thread.whole("a😀", 2), 1],
   "an extension gives its type in any case": [types.of("a.PNG", "x"), "image/png"],
   "an unknown extension gives otherwise": [types.of("a.zzz", "x"), "x"],
   "a name of an object's own field gives otherwise": [types.of("a.constructor", "x"), "x"],

@@ -13,6 +13,7 @@ stages:
         - .packs/telegram/text.js
         - .packs/telegram/message.js
         - .packs/shared/rich.js
+        - .packs/shared/thread.js
       input: { in: "${input.in}", text: "${input.text}", answers: "${input.answers || ''}" }
       allow: ["secret:TELEGRAM_TOKEN@net:api.telegram.org"]
       # Telegram sometimes drops a connection; a resend can repeat a message, never lose one.

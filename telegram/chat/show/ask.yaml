@@ -7,7 +7,7 @@ stages:
   ask:
     job:
       script: .packs/telegram/chat/show/ask.js
-      files: [.packs/telegram/api.js, .packs/telegram/text.js]
+      files: [.packs/telegram/api.js, .packs/telegram/text.js, .packs/shared/thread.js]
       input:
         in: "${input.in}"
         text: "${input.text}"

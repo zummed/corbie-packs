@@ -1,4 +1,7 @@
-// Text as Telegram takes it: at most 4096 characters a message.
+// Text as Telegram takes it: at most 4096 characters a message. A job that
+// loads this file lists .packs/shared/thread.js in its `files:` too.
+const { whole } = require("../shared/thread.js")
+
 const most = 4096
 
 // bytes gives the number of bytes of a text in UTF-8.
@@ -14,11 +17,6 @@ function bytes(text) {
     } else n += 3
   }
   return n
-}
-
-// whole moves a cut at n one character back where it would cut an emoji in two.
-function whole(text, n) {
-  return /[\uDC00-\uDFFF]/.test(text[n] || "") ? n - 1 : n
 }
 
 // fit gives a text as one message. A longer one loses part of its middle, and

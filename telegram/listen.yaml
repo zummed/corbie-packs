@@ -34,7 +34,7 @@ states:
   translating:
     job:
       script: ./listen/translate.js
-      files: [./message.js, ./chats.js, ./text.js]
+      files: [./message.js, ./chats.js, ./text.js, .packs/shared/thread.js]
       input:
         update: "${states.polling.output.update}"
         chats: "${states.translating.output?.chats ?? null}"
