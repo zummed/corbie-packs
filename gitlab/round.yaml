@@ -83,7 +83,6 @@ stages:
         site: "${values.GITLAB_SITE}"
         ids: "${stages.sort.output.people}"
         known: "${input.people}"
-        now: "${stages.changes.output.now}"
       allow: ["secret:GITLAB_TOKEN@net:${values.GITLAB_SITE}"]
       timeout: 2m
   translate:
