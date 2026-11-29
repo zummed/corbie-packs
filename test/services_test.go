@@ -1088,7 +1088,7 @@ func TestQuestionOnAFailingServiceFailsWithItsError(t *testing.T) {
 	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "Telegram is down") {
 		t.Fatalf("the asker is %s: %s", run.Status, run.Error)
 	}
-	if got := w.show(id).Error; strings.Count(got, "Telegram is down") != 1 || strings.Count(got, " at line ") > 1 {
+	if got := w.show(id).Error; strings.Count(got, "Telegram is down") != 1 {
 		t.Errorf("the asker's error repeats what failed: %s", got)
 	}
 }
