@@ -5,7 +5,7 @@
 # the note says. The tool fixes `back` and `message`, and the model chooses
 # only `minutes` and `note`.
 #
-#   minutes   how long it waits: rounded, and held from 1 to 1440, a day
+#   minutes   how long it waits: rounded, and held from a minute to a day
 #   note      what the agent is to do then
 #   back      the conversation's run, { at, key }, which the conversation gives the agent
 #   message   the message the reminder was set in, of which it sends on the

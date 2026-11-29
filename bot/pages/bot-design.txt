@@ -377,7 +377,7 @@ type agent includes `.packs/bot/agent.yaml`, which gives it this input,
 `.packs/bot/agent.yaml` gives the agent two tools.
 
   progress   { text }: posts in the person's chat at once, before the reply; offered when the conversation gives post
-  later      { minutes, note }: after 1 to 1440 minutes, the note comes back as a message; offered when the conversation gives back
+  later      { minutes, note }: after a minute to a day, the note comes back as a message; offered when the conversation gives back
 
 A reminder whose conversation ended in the meantime starts it again, with no
 earlier turns, so the note says in full what to do. At most 20 reminders wait

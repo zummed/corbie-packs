@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -103,5 +104,21 @@ func TestLaterOfNoMinutesIsStillAReminder(t *testing.T) {
 	w.until("the reminder answered", func() bool { return len(tg.texts("1")) == 2 })
 	if got := tg.texts("1")[1]; got != "The download is done." {
 		t.Errorf("the reminder was answered %q", got)
+	}
+}
+
+// A reminder's minutes are rounded, and held from a minute to a day: 5000
+// minutes are 1440, and 0, a negative number and a text are 1.
+// test/checks/later.yaml runs later.js alone with each, as a project would
+// with corbie test checks/later.yaml.
+func TestLaterHoldsItsMinutesWithinADay(t *testing.T) {
+	w := newWorld(t)
+	dir := copyStarter(t)
+	removeListener(t, dir)
+	write(t, dir, map[string]string{"checks/later.yaml": readFile(t, ".", "checks/later.yaml")})
+	w.sync(dir)
+	out := ended(w, w.start("checks/later.yaml", nil))
+	if got := fmt.Sprint(out); got != "[10 3 1440 1 1 1 1]" {
+		t.Errorf("the minutes are %s", got)
 	}
 }

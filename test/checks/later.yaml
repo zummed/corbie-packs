@@ -1,0 +1,10 @@
+# Checks the minutes .packs/bot/later.js gives, in a project:
+# corbie test checks/later.yaml
+flow: later-checks
+stages:
+  minutes:
+    each: [10, 2.6, 5000, 0, -3, soon, null]
+    job:
+      script: .packs/bot/later.js
+      input: { minutes: "${item}", note: look again, message: { chat: "1" } }
+output: "${stages.minutes.output.map((r) => r.output.minutes)}"
