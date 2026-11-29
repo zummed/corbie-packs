@@ -163,7 +163,7 @@ others' files name them.
   .packs/telegram/                       chat/post, chat/show/ask, tell and close, chat/status, files/get, files/send, each with its own script
   .packs/telegram/*.js                   api.js, message.js, chats.js and text.js, which the scripts load
   .packs/gitlab/                         chat/post, chat/show/ask, tell and close, issues/read, issues/notes/create, issues/notes/list, uploads/create, files/get, repository/files/read, repository/commits/create, pipeline/create, each with its own script
-  .packs/gitlab/*.js                     api.js and issue.js, which the scripts load
+  .packs/gitlab/*.js                     api.js, issue.js, cursor.js and heard.js, which the scripts load
   .packs/gitlab/round.yaml               one round of GitLab's listener, a flow of five scripts in round/
   .packs/jira/                           chat/post, chat/show/ask, tell and close, issue/comment/create, issue/comment/list, issue/attachments/create, files/get, each with its own script
   .packs/jira/*.js                       api.js, issue.js and wiki.js, which the scripts load

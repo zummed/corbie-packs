@@ -6,6 +6,9 @@
 #   people       reads the email of each person heard
 #   translate    emits each message and answer, with its person's email
 #
+# cursor.js holds the cursor: what changes reads by it, and the next one sort
+# gives. heard.js holds what sort hears of an issue read.
+#
 # `emit: translate` sends the listener each message and answer translate
 # emits. sort and translate read what strangers wrote, and hold no permission.
 # A round that hears nothing ends after sort. When one issue cannot be read,
@@ -28,6 +31,7 @@ stages:
       script: ./round/changes.js
       files:
         - .packs/gitlab/api.js
+        - .packs/gitlab/cursor.js
         - .packs/gitlab/issue.js
         - .packs/shared/types.js
         - .packs/shared/types.yaml
@@ -59,7 +63,12 @@ stages:
     when: "${stages.read.output.every((r) => !r.error)}"
     job:
       script: ./round/sort.js
-      files: [.packs/gitlab/issue.js, .packs/shared/types.js, .packs/shared/types.yaml]
+      files:
+        - .packs/gitlab/cursor.js
+        - .packs/gitlab/heard.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml
       input:
         cursor: "${input.cursor}"
         changes: "${stages.changes.output}"

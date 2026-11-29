@@ -1,0 +1,13 @@
+# Checks .packs/gitlab/cursor.js and heard.js alone, in a project:
+# corbie test checks/gitlab-listen.yaml
+flow: gitlab-listen-checks
+stages:
+  check:
+    job:
+      script: ./gitlab-listen.js
+      files:
+        - .packs/gitlab/cursor.js
+        - .packs/gitlab/heard.js
+        - .packs/gitlab/issue.js
+        - .packs/shared/types.js
+        - .packs/shared/types.yaml

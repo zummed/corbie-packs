@@ -8,8 +8,8 @@
 // GitLab asks, and the round reads nothing.
 const call = require("../api.js").api(input.site)
 const { projectPath, chatOf, brief } = require("../issue.js")
+const { windowOf, marked, items } = require("../cursor.js")
 
-const overlap = 120 * 1000
 const before = input.cursor || {}
 
 // seconds reads a length of time: a number with s, m or h.
@@ -75,37 +75,6 @@ function marks(issues, from) {
   return out
 }
 
-// marked gives the highest IID seen in each project, with the projects of
-// issues moved last, so that a cursor that keeps the last 500 keeps them.
-function marked(issues, known) {
-  const iids = Object.assign({}, before.iids)
-  for (const { project, iid } of issues) {
-    const mark = Math.max(iids[project] ?? known[project], iid)
-    delete iids[project]
-    iids[project] = mark
-  }
-  return iids
-}
-
-// item gives what read is given of an issue: issue is the issue as it was
-// listed, or null for a waiting issue not changed. An issue is opened when
-// its IID is past the highest its project had.
-function item(chat, issue, known) {
-  const { project, iid } = chatOf(chat)
-  const opened = issue !== null && iid > known[project]
-  const waited = (before.waiting || []).find((w) => w.chat === chat)?.note ?? null
-  const was = before.issues?.[chat] ?? null
-  return { chat, project, iid, issue, opened, was, waited }
-}
-
-// items gives each changed issue, then each waiting issue not changed.
-function items(issues, known) {
-  const chats = new Set(issues.map((is) => `${is.project}#${is.iid}`))
-  const out = issues.map((is) => item(`${is.project}#${is.iid}`, is, known))
-  for (const w of before.waiting || []) if (!chats.has(w.chat)) out.push(item(w.chat, null, known))
-  return out
-}
-
 // round gives what the round reads.
 function round() {
   const settle = seconds(input.settle) * 1000
@@ -113,20 +82,17 @@ function round() {
   const me = call("GET", "/user", { whole: true })
   const now = Date.parse(me.headers["date"])
   if (!now) throw new Error("GitLab gave no Date header to tell its time by")
-  const start = before.start ?? now - overlap
-  const from = Math.max((before.since ?? now) - overlap, start)
-  const issues = changed(places, from)
-  const known = marks(issues, from)
+  const span = windowOf(before, now)
+  const issues = changed(places, span.from)
+  const known = marks(issues, span.from)
   return {
     bot: { id: me.body.id, username: me.body.username },
     now,
-    start,
-    from,
-    next: Math.max(now - overlap, start),
+    ...span,
     quiet: !input.cursor,
     settle,
-    iids: marked(issues, known),
-    items: items(issues, known),
+    iids: marked(before, issues, known),
+    items: items(before, issues, known),
     limit: call.limit,
   }
 }
