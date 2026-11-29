@@ -130,3 +130,75 @@ func TestEveryPageIsWrittenAsCorbiesAre(t *testing.T) {
 		}
 	}
 }
+
+// block gives the block bot-project shows indented six spaces that starts with
+// the line first, up to the next empty line, without those six spaces.
+func block(t *testing.T, first string) string {
+	t.Helper()
+	text, err := os.ReadFile("../bot/pages/bot-project.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, ok := strings.Cut(string(text), "\n      "+first+"\n")
+	if !ok {
+		t.Fatalf("bot-project shows no block that starts %s", first)
+	}
+	block, _, _ := strings.Cut(first+"\n"+after, "\n\n")
+	return strings.ReplaceAll(block, "\n      ", "\n") + "\n"
+}
+
+// indented gives a text with each line indented by n spaces.
+func indented(text string, n int) string {
+	pad := strings.Repeat(" ", n)
+	return pad + strings.ReplaceAll(strings.TrimRight(text, "\n"), "\n", "\n"+pad) + "\n"
+}
+
+// redactor is a project's own redactor: it takes the word secret out of a text.
+const redactor = `
+	flow: redact
+	input: { text: string }
+	receive: [conversation]
+	stages:
+	  clean: { job: { script: ./redact.js, input: { text: "${input.text}" } } }
+	output: "${stages.clean.output}"
+`
+
+// The filter and the redactor bot-project shows under Common changes, added to
+// the starting conversation as the page says: a message that does not name
+// the bot is answered only when it holds the filter's word, and a reply is
+// cleaned outside a direct message and not in one.
+func TestConversationTakesTheStagesThePageShows(t *testing.T) {
+	w := newWorld(t)
+	dir := copyStarter(t)
+	removeListener(t, dir)
+	write(t, dir, map[string]string{
+		"filters/words.yaml": "include: .packs/bot/filters/words.yaml\n",
+		"redact.yaml":        redactor,
+		"redact.js":          "return input.text.replaceAll('secret', '…')\n",
+	})
+	file := "conversation.yaml"
+	setSite(t, dir, file, "          - send:people/find\n", "          - send:people/find\n          - send:filters/words\n          - send:redact\n")
+	setSite(t, dir, file, "          asker:\n", indented(block(t, "filter:"), 10)+"          asker:\n"+indented(block(t, `when: "${stages.filter.skipped || stages.filter.output.reply.answer}"`), 12))
+	setSite(t, dir, file, "        output:\n          reply: \"${(stages.answer.output || {}).reply}\"\n", indented(block(t, "redact:"), 10)+"        output:\n"+indented(block(t, `reply: "${stages.redact.skipped ? (stages.answer.output || {}).reply : stages.redact.output}"`), 10))
+	w.sync(dir)
+	channel := func(chat, text string, unaddressed bool) {
+		m := heardIn(chat, "1", "#general", text)
+		if unaddressed {
+			m["unaddressed"] = true
+		}
+		w.sendTo(file, key(chat, "1"), "message", m)
+	}
+	channel("5", "nice weather", true)
+	channel("6", "the build holds a secret", true)
+	channel("7", "a secret, named", false)
+	w.sendTo(file, key("1", "1"), "message", said("1", "1", "my secret"))
+	w.until("three replies", func() bool { return len(sayings(t, w)) >= 3 })
+	quiet()
+	said := sayings(t, w)
+	if len(said) != 3 || said["the build holds a …"] == nil || said["a …, named"] == nil || said["my secret"] == nil {
+		t.Errorf("the bot said %v", said)
+	}
+	if got := failures(w); len(got) != 0 {
+		t.Errorf("runs failed: %v", got)
+	}
+}

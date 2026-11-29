@@ -26,6 +26,9 @@
 # A run with no message for a day ends. Each message added costs a job, and
 # each kept message offered while the turn starts costs one more. The run
 # keeps at most 100 messages that come during a turn; a 101st is dropped.
+#
+# A filter and a redactor are stages a project adds to the turn, as
+# .packs/bot/pages/bot-project.txt shows under Common changes.
 statechart: conversation
 description: Answers one person in one thread with the agent at agents/support.
 lifetime: keyed
@@ -80,13 +83,6 @@ states:
           - send:grouse/slack/assistant/status
           - send:grouse/telegram/chat/status
         stages:
-          # A filter, for messages the router sends marked unaddressed, is a
-          # stage here such as
-          #   filter:
-          #     when: "${input.messages.every((m) => m.unaddressed)}"
-          #     job: { call: { at: filters/words }, input: { text: "${input.messages.at(-1).text}", words: [build] } }
-          # with the asker's when: "${stages.filter.skipped || stages.filter.output.reply.answer}",
-          # which skips the asker, and with it the prompt and the answer.
           asker:
             job:
               call: { at: people/find }
@@ -134,12 +130,6 @@ states:
                 conversation: "${input.conversation}"
                 post: "${'grouse/' + input.service + '/chat/post'}"
                 back: { at: conversation, key: "${input.key}" }
-          # A redactor, which cleans the reply of what may not be posted outside
-          # a direct message, is a stage here such as
-          #   redact:
-          #     when: "${input.messages[0].place !== 'dm'}"
-          #     job: { call: { at: redact }, input: { text: "${stages.answer.output.reply || ''}" } }
-          # with the output's reply "${stages.redact.skipped ? stages.answer.output.reply : stages.redact.output}".
         output:
           reply: "${(stages.answer.output || {}).reply}"
           conversation: "${(stages.answer.output || {}).conversation}"
