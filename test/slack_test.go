@@ -611,21 +611,3 @@ func TestSlackPostsALayout(t *testing.T) {
 		})
 	}
 }
-
-// The checks of .packs/slack/layout.js pass, run alone by a flow.
-func TestSlackLayoutChecks(t *testing.T) {
-	s := newSlack(t)
-	w := newWorld(t)
-	dir := slackProject(t, w, s)
-	removeListenerOf(t, dir, "slack")
-	write(t, dir, map[string]string{
-		"checks/slack-layout.yaml": readFile(t, ".", "checks/slack-layout.yaml"),
-		"checks/slack-layout.js":   readFile(t, ".", "checks/slack-layout.js"),
-	})
-	w.sync(dir)
-	id := w.start("checks/slack-layout.yaml", nil)
-	w.until("the checks ended", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "done" {
-		t.Fatalf("the checks failed: %s", run.Error)
-	}
-}

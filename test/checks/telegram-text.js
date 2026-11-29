@@ -1,5 +1,5 @@
 // Each check is what the library gave, then what it should give.
-const text = require("../.packs/telegram/text.js")
+const text = require("./.packs/telegram/text.js")
 
 const lines = "a".repeat(3000) + "\n" + "b".repeat(3000)
 const checks = {

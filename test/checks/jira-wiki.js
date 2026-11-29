@@ -1,5 +1,5 @@
 // Each check is what the library gave, then what it should give.
-const { wiki, inline, comments } = require("../.packs/jira/wiki.js")
+const { wiki, inline, comments } = require("./.packs/jira/wiki.js")
 
 const bar = { type: "bar", labels: ["Jan"], series: [{ name: "A", values: [1] }] }
 const chart = "```chart\n" + JSON.stringify(bar) + "\n```"

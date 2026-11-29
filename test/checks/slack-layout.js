@@ -1,5 +1,5 @@
 // Each check is what the library gave, then what it should give.
-const layout = require("../.packs/slack/layout.js")
+const layout = require("./.packs/slack/layout.js")
 
 // chart gives a fenced chart of a type with one label.
 function chart(type, label) {

@@ -1,7 +1,0 @@
-# Checks .packs/telegram/text.js alone, in a project: corbie test checks/telegram-text.yaml
-flow: telegram-text-checks
-stages:
-  check:
-    job:
-      script: ./telegram-text.js
-      files: [.packs/telegram/text.js, .packs/shared/thread.js]

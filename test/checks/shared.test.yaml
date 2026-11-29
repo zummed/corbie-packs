@@ -1,0 +1,11 @@
+# Checks .packs/shared/rich.js, thread.js and types.js alone, at a project's top:
+# corbie test shared.test.yaml
+test: shared.js
+files:
+  - .packs/shared/rich.js
+  - .packs/shared/thread.js
+  - .packs/shared/types.js
+  - .packs/shared/types.yaml
+cases:
+  checks:
+    expect: { output: 22 checks passed }

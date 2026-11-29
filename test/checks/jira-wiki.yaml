@@ -1,5 +1,0 @@
-# Checks .packs/jira/wiki.js alone, in a project: corbie test checks/jira-wiki.yaml
-flow: jira-wiki-checks
-stages:
-  check:
-    job: { script: ./jira-wiki.js, files: [.packs/jira/wiki.js, .packs/shared/rich.js] }

@@ -1,0 +1,12 @@
+# Checks .packs/gitlab/cursor.js and heard.js alone, at a project's top:
+# corbie test gitlab-listen.test.yaml
+test: gitlab-listen.js
+files:
+  - .packs/gitlab/cursor.js
+  - .packs/gitlab/heard.js
+  - .packs/gitlab/issue.js
+  - .packs/shared/types.js
+  - .packs/shared/types.yaml
+cases:
+  checks:
+    expect: { output: 22 checks passed }

@@ -1,7 +1,7 @@
 // Each check is what a library gave, then what it should give.
-const rich = require("../.packs/shared/rich.js")
-const thread = require("../.packs/shared/thread.js")
-const types = require("../.packs/shared/types.js")
+const rich = require("./.packs/shared/rich.js")
+const thread = require("./.packs/shared/thread.js")
+const types = require("./.packs/shared/types.js")
 
 const chart = { type: "bar", title: "T", labels: ["Jan", "Feb"], x: "Month",
   series: [{ name: "Email", values: [1, 2] }] }

@@ -1092,21 +1092,3 @@ func TestQuestionOnAFailingServiceFailsWithItsError(t *testing.T) {
 		t.Errorf("the asker's error repeats what failed: %s", got)
 	}
 }
-
-// Telegram's text.js is checked alone, by a flow that requires it, as a
-// project would run it with corbie test checks/telegram-text.yaml.
-func TestTelegramTextChecks(t *testing.T) {
-	w := newWorld(t)
-	dir := copyStarter(t)
-	removeListener(t, dir)
-	write(t, dir, map[string]string{
-		"checks/telegram-text.yaml": readFile(t, ".", "checks/telegram-text.yaml"),
-		"checks/telegram-text.js":   readFile(t, ".", "checks/telegram-text.js"),
-	})
-	w.sync(dir)
-	id := w.start("checks/telegram-text.yaml", nil)
-	w.until("the checks ended", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "done" {
-		t.Fatalf("the checks failed: %s", run.Error)
-	}
-}

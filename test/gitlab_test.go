@@ -1061,18 +1061,3 @@ func TestGitLabToolFixesTheProject(t *testing.T) {
 		t.Errorf("the model was shown %s", shown)
 	}
 }
-
-// GitLab's cursor.js and heard.js are checked alone, by a flow that requires
-// them, as a project would run it with corbie test checks/gitlab-listen.yaml.
-func TestGitLabListenChecks(t *testing.T) {
-	w := newWorld(t)
-	dir := gitlabProject(t, w, newGitLab(t), "", map[string]string{
-		"checks/gitlab-listen.yaml": readFile(t, ".", "checks/gitlab-listen.yaml"),
-		"checks/gitlab-listen.js":   readFile(t, ".", "checks/gitlab-listen.js"),
-	})
-	w.sync(dir)
-	id := w.start("checks/gitlab-listen.yaml", nil)
-	if out := ended(w, id); out != "22 checks passed" {
-		t.Errorf("the checks gave %v", out)
-	}
-}

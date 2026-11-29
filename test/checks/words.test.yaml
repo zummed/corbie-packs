@@ -1,0 +1,37 @@
+# Checks .packs/bot/filters/words.yaml alone, at a project's top:
+# corbie test words.test.yaml
+test: .packs/bot/filters/words.yaml
+cases:
+  a word in any case:
+    input: { text: "Can you DEPLOY orders?", words: &words [deploy, build failed, Größe, ""] }
+    expect: { output: { reply: { answer: true } } }
+  the word alone:
+    input: { text: "deploy", words: *words }
+    expect: { output: { reply: { answer: true } } }
+  a longer word:
+    input: { text: "I deployed it yesterday", words: *words }
+    expect: { output: { reply: { answer: false } } }
+  a word inside another:
+    input: { text: "redeploy", words: *words }
+    expect: { output: { reply: { answer: false } } }
+  a phrase over two lines:
+    input: { text: "the Build \n failed", words: *words }
+    expect: { output: { reply: { answer: true } } }
+  another form of a phrase:
+    input: { text: "the build fails", words: *words }
+    expect: { output: { reply: { answer: false } } }
+  a phrase before a mark:
+    input: { text: "why has the build failed?", words: *words }
+    expect: { output: { reply: { answer: true } } }
+  a word of another script:
+    input: { text: "die größe stimmt nicht", words: *words }
+    expect: { output: { reply: { answer: true } } }
+  a longer word of another script:
+    input: { text: "die größere stimmt nicht", words: *words }
+    expect: { output: { reply: { answer: false } } }
+  none of the words:
+    input: { text: "nothing for the bot here", words: *words }
+    expect: { output: { reply: { answer: false } } }
+  a word in brackets:
+    input: { text: "(deploy)", words: *words }
+    expect: { output: { reply: { answer: true } } }

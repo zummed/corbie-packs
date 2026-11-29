@@ -788,17 +788,3 @@ func TestJiraQuestionWithNoAnswerIsNo(t *testing.T) {
 		t.Errorf("the bot said %q", got)
 	}
 }
-
-// Jira's wiki.js is checked alone, by a flow that requires it, as a project
-// would run it with corbie test checks/jira-wiki.yaml.
-func TestJiraWikiChecks(t *testing.T) {
-	w, dir := jiraWorld(t, newJira(t), map[string]string{
-		"checks/jira-wiki.yaml": readFile(t, ".", "checks/jira-wiki.yaml"),
-		"checks/jira-wiki.js":   readFile(t, ".", "checks/jira-wiki.js"),
-	})
-	w.sync(dir)
-	id := w.start("checks/jira-wiki.yaml", nil)
-	if out := ended(w, id); out != "11 checks passed" {
-		t.Errorf("the checks gave %v", out)
-	}
-}

@@ -1,6 +1,6 @@
 // Each check is what the library gave, then what it should give.
-const cursor = require("../.packs/gitlab/cursor.js")
-const heard = require("../.packs/gitlab/heard.js")
+const cursor = require("./.packs/gitlab/cursor.js")
+const heard = require("./.packs/gitlab/heard.js")
 
 const bot = { id: 1, username: "grouse.bot" }
 const ann = { id: 2, username: "ann", name: "Ann" }
