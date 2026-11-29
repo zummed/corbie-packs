@@ -6,14 +6,15 @@ const { parts } = require("../text.js")
 const { replyTo } = require("../message.js")
 const { plain } = require("../../shared/rich.js")
 
-if (!input.text) throw new Error("there is nothing to post")
+const text = plain(String(input.text || ""))
+if (!text) throw new Error("there is nothing to post")
 const reply = replyTo(input.answers, input.in)
 
 // posted posts one part, the first in reply, and gives it as chat:id.
-function posted(text, i) {
-  const body = { chat_id: input.in, text }
+function posted(part, i) {
+  const body = { chat_id: input.in, text: part }
   if (i === 0 && reply) body.reply_parameters = reply
   return `${input.in}:${api.call("sendMessage", body).message_id}`
 }
 
-return { sent: parts(plain(String(input.text))).map(posted) }
+return { sent: parts(text).map(posted) }

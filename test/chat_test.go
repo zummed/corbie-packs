@@ -1074,3 +1074,23 @@ func TestApprovalAnsweredDaysLater(t *testing.T) {
 		t.Errorf("%d conversations", n)
 	}
 }
+
+// A text that renders to nothing, a layout with no words, is not posted: the
+// post fails as it does for an empty text, and Telegram is sent nothing.
+func TestTelegramPostOfNoWordsFails(t *testing.T) {
+	tg := newTelegram(t)
+	w := newWorld(t)
+	w.sync(chatProject(t, w, tg, nil))
+	layout := "```blocks\n[{\"type\":\"divider\"}]\n```"
+	for _, text := range []string{"", layout} {
+		id := w.start(bot+"/telegram/chat/post.yaml", map[string]any{"in": "1", "text": text})
+		w.until("the post ended", func() bool { return w.show(id).HasEnded() })
+		run := w.show(id)
+		if run.Status != "failed" || !strings.Contains(run.Error, "there is nothing to post") {
+			t.Errorf("the post of %q ended %s: %s", text, run.Status, run.Error)
+		}
+	}
+	if slices.Contains(tg.methods, "sendMessage") {
+		t.Errorf("Telegram was sent a message: %v", tg.methods)
+	}
+}
