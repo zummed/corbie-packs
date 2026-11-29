@@ -193,6 +193,12 @@ func TestTelegramFilesAreSentAsReferences(t *testing.T) {
 	tg.dm(1, "", map[string]any{"media_group_id": "g1", "caption": "after", "photo": photo("A2", 9)})
 	tg.dm(1, "thanks")
 	w.sync(dir)
+	// Five updates are five polls of the listener, each message added to the
+	// conversation alone, and two or more turns: about 70 steps, which take
+	// longer than any other test's on a busy computer. Each part has its own
+	// wait.
+	w.until("the listener heard the five updates", tg.consumed)
+	w.until("the first reply", func() bool { return len(tg.texts("1")) >= 1 })
 	tg.waitFor(w, "1", "thanks")
 	want := []string{
 		"read this + notes.txt text/plain 18 D1",
