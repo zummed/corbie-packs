@@ -973,7 +973,7 @@ const slackApprovedToolkit = `
 	    description: Write a text to a person on Slack, by their member ID.
 	    args: { to: string, text: string }
 	    job:
-	      call: { at: grouse/slack/chat/post }
+	      call: grouse/slack/chat/post
 	      input: { in: "${args.to}", text: "${args.text}" }
 	      allow: [send:grouse/slack/chat/post]
 	      approve: true

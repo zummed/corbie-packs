@@ -299,7 +299,7 @@ func asker(service, input string) string {
 		flow: asker
 		allow: [send:grouse/` + service + `/chat/ask]
 		stages:
-		  asking: { job: { call: { at: grouse/` + service + `/chat/ask }, input: ` + input + ` } }
+		  asking: { job: { call: grouse/` + service + `/chat/ask, input: ` + input + ` } }
 		output: ${stages.asking.output}
 	`
 }
@@ -453,7 +453,7 @@ func TestStatechartAsksForApproval(t *testing.T) {
 			        - over
 			  deploying:
 			    job:
-			      call: { at: ops/pipeline }
+			      call: ops/pipeline
 			      input: { project: "${'group/' + event.data.text.slice(7)}", ref: main }
 			      approve: true
 			    on: { done: started, failed: over }
@@ -704,7 +704,7 @@ func TestApprovalFitsTheQuestion(t *testing.T) {
 		for _, s := range states {
 			state := s.(map[string]any)
 			if job, _ := state["job"].(map[string]any); job != nil && job["call"] != nil {
-				at := job["call"].(map[string]any)["at"].(string)
+				at := job["call"].(string)
 				c := call{machine: strings.TrimPrefix(at, "${input.show}/")}
 				for field := range job["input"].(map[string]any) {
 					c.fields = append(c.fields, field)
@@ -911,11 +911,11 @@ func TestApprovalAsksByTheHookOfEachCall(t *testing.T) {
 			  tell:
 			    description: Write a text in a person's Telegram chat.
 			    args: { chat: string, text: string }
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
 			  shout:
 			    description: Write a loud text in a person's Telegram chat.
 			    args: { chat: string, text: string }
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${args.chat}", text: "${args.text}" }, allow: [send:grouse/telegram/chat/post], approve: true }
 		`,
 		"agents/assistant.yaml": hooksOf(string(agent)),
 	})

@@ -41,7 +41,7 @@ stages:
         input: { at: string, question: map }
         allow: ["send:${input.at}"]
         stages:
-          asking: { job: { call: { at: "${input.at}" }, input: "${input.question}" } }
+          asking: { job: { call: "${input.at}", input: "${input.question}" } }
         output: ${stages.asking.output}
       input:
         at: "${item.at}"

@@ -14,7 +14,7 @@ allow: ["send:${input.lookup}"]
 stages:
   who:
     job:
-      call: { at: "${input.lookup}" }
+      call: "${input.lookup}"
       input:
         service: "${input.answer.service || ''}"
         user: "${input.answer.user || ''}"

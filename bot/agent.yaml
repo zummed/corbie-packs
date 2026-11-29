@@ -44,7 +44,7 @@ tools:
     args: { text: string }
     when: "${!!input.post}"
     job:
-      call: { at: "${input.post}" }
+      call: "${input.post}"
       input: { in: "${input.messages[0].chat}", text: "${args.text}" }
       allow: ["send:*/*/chat/post"]
   later:

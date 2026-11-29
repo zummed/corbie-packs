@@ -363,7 +363,7 @@ func TestAgentPostsAsItWorksAndGivesNoReply(t *testing.T) {
 				allow: [send:grouse/telegram/chat/post]
 				stages:
 				  progress:
-				    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${input.messages[0].chat}", text: "on ${input.messages[0].text}" } }
+				    job: { call: grouse/telegram/chat/post, input: { in: "${input.messages[0].chat}", text: "on ${input.messages[0].text}" } }
 			`+"\n"+output, nil)
 			for _, text := range []string{"one", "two"} {
 				w.sendTo("conversation.yaml", key("1", "1"), "message", said("1", "1", text))

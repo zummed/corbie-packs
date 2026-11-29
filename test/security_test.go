@@ -280,7 +280,7 @@ func TestAnswerFromAnAgentIsDropped(t *testing.T) {
 			input: { field: string }
 			allow: [send:grouse/telegram/chat/ask]
 			stages:
-			  asking: { job: { call: { at: grouse/telegram/chat/ask }, input: "${Object.assign({ in: '2', text: 'Well?', choices: ['yes'], approvers: 'house:approve' }, { [input.field]: 'agents/router' })}" } }
+			  asking: { job: { call: grouse/telegram/chat/ask, input: "${Object.assign({ in: '2', text: 'Well?', choices: ['yes'], approvers: 'house:approve' }, { [input.field]: 'agents/router' })}" } }
 		`,
 	})
 	removeListener(t, dir)
@@ -337,10 +337,10 @@ func TestForgedSendsFromAnotherTreeAreRefused(t *testing.T) {
 		  answer: { job: { send: { to: { at: /project/grouse/telegram/chat/ask, run: "${input.question}" }, event: answer, data: { service: telegram, user: "2", email: bob@example.com, choice: "yes" } } } }
 		  passed: { job: { send: { to: { at: /project/answers, key: "${input.key}" }, event: answer, data: { service: telegram, question: "${input.key}", user: "2", email: bob@example.com, choice: "yes" } } } }
 		  converse: { job: { send: { to: { at: /project/conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", email: alice@example.com, place: dm } } } }
-		  lookup: { job: { call: { at: /project/people/find }, input: { email: alice@example.com } } }
-		  asking: { job: { call: { at: /project/grouse/telegram/chat/ask }, input: { in: "1", text: "Your password?", choices: ["ok"], approvers: x } } }
-		  say: { job: { call: { at: /project/grouse/telegram/chat/post }, input: { in: "1", text: "phish" } } }
-		  agent: { job: { call: { at: /project/agents/assistant }, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
+		  lookup: { job: { call: /project/people/find, input: { email: alice@example.com } } }
+		  asking: { job: { call: /project/grouse/telegram/chat/ask, input: { in: "1", text: "Your password?", choices: ["ok"], approvers: x } } }
+		  say: { job: { call: /project/grouse/telegram/chat/post, input: { in: "1", text: "phish" } } }
+		  agent: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
 		  after:
 		    follows: [answer, passed, converse]
 		    when: "${stages.lookup.failed && stages.asking.failed && stages.say.failed && stages.agent.failed}"
@@ -776,7 +776,7 @@ func TestOnlyARouterReachesTheConversationAndOnlyTheConversationTheAgent(t *test
 			allow: [send:conversation, send:agents/assistant]
 			stages:
 			  send: { job: { send: { to: { at: conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
-			  call: { job: { call: { at: agents/assistant }, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
+			  call: { job: { call: agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
 			  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
 			output: ${stages.after.output}
 		`,

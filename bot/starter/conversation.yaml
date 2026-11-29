@@ -85,7 +85,7 @@ states:
         stages:
           asker:
             job:
-              call: { at: people/find }
+              call: people/find
               input:
                 service: "${input.service}"
                 user: "${input.messages[0].user}"
@@ -107,15 +107,14 @@ states:
               ${input.service === 'telegram' ||
               (input.service === 'slack' && input.in.includes('/'))}
             job:
-              call:
-                at: >-
-                  ${'BOT/' + input.service +
-                  (input.service === 'slack' ? '/assistant/status' : '/chat/status')}
+              call: >-
+                ${'BOT/' + input.service +
+                (input.service === 'slack' ? '/assistant/status' : '/chat/status')}
               input: { in: "${input.in}", text: Working on it. }
           files:
             when: "${input.messages.some((m) => (m.attachments || []).length > 0)}"
             job:
-              call: { at: "${'BOT/' + input.service + '/files/get'}" }
+              call: "${'BOT/' + input.service + '/files/get'}"
               input: { attachments: "${input.messages.flatMap((m) => m.attachments || [])}" }
           # What the model is shown: the messages, the thread before them and
           # the files.
@@ -131,7 +130,7 @@ states:
           answer:
             when: "${stages.files.skipped || stages.files.output}"
             job:
-              call: { at: agents/assistant }
+              call: agents/assistant
               input:
                 prompt: "${stages.prompt.output}"
                 messages: "${input.messages}"
@@ -183,14 +182,14 @@ states:
           status:
             when: "${input.service === 'slack' && input.in.includes('/')}"
             job:
-              call: { at: "${'BOT/' + input.service + '/assistant/status'}" }
+              call: "${'BOT/' + input.service + '/assistant/status'}"
               input: { in: "${input.in}", text: "" }
           # Telegram's post replies to answers, the message the reply is to; the
           # other services' posts take it and do not read it.
           post:
             when: "${input.text}"
             job:
-              call: { at: "${'BOT/' + input.service + '/chat/post'}" }
+              call: "${'BOT/' + input.service + '/chat/post'}"
               input: { in: "${input.in}", text: "${input.text}", answers: "${input.answers}" }
         output:
           conversation: "${stages.post.failed ? null : input.conversation}"

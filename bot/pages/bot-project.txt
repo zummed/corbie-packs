@@ -291,7 +291,7 @@ Common changes
       filter:
         when: "${input.messages.every((m) => m.unaddressed)}"
         job:
-          call: { at: filters/words }
+          call: filters/words
           input: { text: "${input.messages.at(-1).text}", words: [build] }
 
 - Give the stage `asker` this `when:`. When the filter gives false, the asker is skipped, and with it the prompt and the answer:
@@ -302,7 +302,7 @@ Common changes
 
       redact:
         when: "${input.messages[0].place !== 'dm'}"
-        job: { call: { at: redact }, input: { text: "${stages.answer.output.reply || ''}" } }
+        job: { call: redact, input: { text: "${stages.answer.output.reply || ''}" } }
 
 - Give the turn's `output:` this `reply:`, in place of its own:
 

@@ -14,7 +14,7 @@ states:
   posting:
     defer: [change]
     job:
-      call: { at: grouse/slack/chat/post }
+      call: grouse/slack/chat/post
       input: { in: "#orders-log", text: "${event.data.chat + ': ' + event.data.text}" }
     on: { done: waiting, failed: waiting }
   over: { end: done }

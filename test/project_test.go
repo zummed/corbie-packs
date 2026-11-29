@@ -285,7 +285,7 @@ const telegramAsker = `
 	flow: asker
 	allow: [send:grouse/telegram/chat/ask]
 	stages:
-	  asking: { job: { call: { at: grouse/telegram/chat/ask }, input: { in: "2", text: "Well?", choices: ["yes", "no"], approvers: "house:approve" } } }
+	  asking: { job: { call: grouse/telegram/chat/ask, input: { in: "2", text: "Well?", choices: ["yes", "no"], approvers: "house:approve" } } }
 	output: ${stages.asking.output.choice}
 `
 

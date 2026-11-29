@@ -81,7 +81,7 @@ func traceHelper(address, system string) map[string]string {
 			    description: Write a text in a person's Telegram chat, by the chat's ID.
 			    args: { chat: string, text: string }
 			    job:
-			      call: { at: grouse/telegram/chat/post }
+			      call: grouse/telegram/chat/post
 			      input: { in: "${args.chat}", text: "${args.text}" }
 			      allow: [send:grouse/telegram/chat/post]
 			      approve: true
@@ -382,10 +382,10 @@ func TestNoModelFlowAgentIsFollowed(t *testing.T) {
 			allow: [send:grouse/telegram/chat/post, send:grouse/telegram/chat/ask]
 			stages:
 			  ack:
-			    job: { call: { at: grouse/telegram/chat/post }, input: { in: "${input.messages[0].chat}", text: "asking alice about ${input.messages[0].text}" } }
+			    job: { call: grouse/telegram/chat/post, input: { in: "${input.messages[0].chat}", text: "asking alice about ${input.messages[0].text}" } }
 			  question:
 			    job:
-			      call: { at: grouse/telegram/chat/ask }
+			      call: grouse/telegram/chat/ask
 			      input: { in: "1", text: "${input.asker.name} asks: ${input.messages[0].text}. Allow?", choices: ["yes", "no"], approvers: "messages:approve" }
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,
@@ -478,7 +478,7 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 			stages:
 			  question:
 			    job:
-			      call: { at: grouse/telegram/chat/ask }
+			      call: grouse/telegram/chat/ask
 			      input: { in: "1", text: "bob asks: ${input.messages[0].text}. Allow?", choices: ["yes", "no"], approvers: "messages:approve" }
 			output: { reply: "alice said ${stages.question.output.choice}" }
 		`,

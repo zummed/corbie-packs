@@ -66,7 +66,7 @@ states:
   asking:
     defer: [answer]
     job:
-      call: { at: "${input.show}/ask" }
+      call: "${input.show}/ask"
       input:
         in: "${input.in}"
         text: "${input.text}"
@@ -120,7 +120,7 @@ states:
       telling:
         defer: [answer]
         job:
-          call: { at: "${input.show}/tell" }
+          call: "${input.show}/tell"
           input:
             sent: "${states.asking.output.sent}"
             answer: "${states.checking.output.answer}"
@@ -147,7 +147,7 @@ states:
     on: { done: answered, failed: answered }
   answered:
     job:
-      call: { at: "${input.show}/close" }
+      call: "${input.show}/close"
       input:
         sent: "${states.asking.output.sent}"
         answer: "${states.checking.output.answer}"
@@ -163,7 +163,7 @@ states:
     on: { done: answered_elsewhere }
   answered_elsewhere:
     job:
-      call: { at: "${input.show}/close" }
+      call: "${input.show}/close"
       input:
         sent: "${states.asking.output.sent}"
         text: "${input.text}"
@@ -179,7 +179,7 @@ states:
       elsewhere: true
   unanswered:
     job:
-      call: { at: "${input.show}/close" }
+      call: "${input.show}/close"
       input:
         sent: "${states.asking.output.sent}"
         text: "${input.text}"

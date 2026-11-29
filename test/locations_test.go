@@ -34,7 +34,7 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 		allow: ["send:/project/**"]
 		stages:
 		  send: { job: { send: { to: { at: /project/conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
-		  call: { job: { call: { at: /project/agents/assistant }, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
+		  call: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
 		  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
 		output: ${stages.after.output}
 	`, "echo.js": "return input"})

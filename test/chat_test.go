@@ -247,7 +247,7 @@ const houseToolkit = `
 	    description: Write a text in a person's Telegram chat, by the chat's ID.
 	    args: { chat: string, text: string }
 	    job:
-	      call: { at: grouse/telegram/chat/post }
+	      call: grouse/telegram/chat/post
 	      input: { in: "${args.chat}", text: "${args.text}" }
 	      allow: [send:grouse/telegram/chat/post]
 	      approve: true

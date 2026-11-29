@@ -27,13 +27,13 @@ states:
         - over
   deploying:
     job:
-      call: { at: grouse/gitlab/pipeline/create }
+      call: grouse/gitlab/pipeline/create
       input: { project: group/orders, ref: main }
       approve: true
     on: { done: telling, failed: telling }
   telling:
     job:
-      call: { at: grouse/slack/chat/post }
+      call: grouse/slack/chat/post
       input:
         in: "${input.chat}"
         text: "${event.name === 'done' ? 'Pipeline started.' : 'The pipeline did not start.'}"
