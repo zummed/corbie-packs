@@ -1,0 +1,17 @@
+# `at` is a tree's prefix and `path` a file's path in it, such as
+# rooms/hall.yaml. It gives `text`, the file's text, and `version`, the
+# tree's version.
+flow: builder-read
+description: Reads one file of a tree, with the tree's version.
+input: { at: string, path: string }
+stages:
+  read:
+    job:
+      script: .packs/builder/read.js
+      files: [.packs/builder/gateway.js]
+      input: { gateway: "${values.GATEWAY}", at: "${input.at}", path: "${input.path}" }
+      allow:
+        - "net:${values.GATEWAY}"
+        - "secret:GATEWAY_TOKEN@net.unencrypted:${values.GATEWAY}"
+      timeout: 2m
+output: ${stages.read.output}

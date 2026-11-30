@@ -1,0 +1,31 @@
+# `at` is a tree's prefix, and `from` the version of the tree the change was
+# made from, which builder/list and builder/read give. `write` is each file
+# to write, its text by its path, and `remove` the paths of the files to
+# remove. The tree's other files stay.
+#
+# It gives `version`, the tree's new version, `done`, what the submit did at
+# each location it changed, and `problems`, what is wrong with each file that
+# is no machine, by its location. A location with a problem keeps the
+# machine recorded there before.
+#
+# The submit is refused when the tree is no longer at `from`, and the job
+# then fails with the gateway's words.
+flow: builder-change
+description: Writes and removes files of a tree, and submits the tree.
+input: { at: string, from: string, write: "map?", remove: "list?" }
+stages:
+  change:
+    job:
+      script: .packs/builder/change.js
+      files: [.packs/builder/gateway.js]
+      input:
+        gateway: "${values.GATEWAY}"
+        at: "${input.at}"
+        from: "${input.from}"
+        write: "${input.write ?? {}}"
+        remove: "${input.remove ?? []}"
+      allow:
+        - "net:${values.GATEWAY}"
+        - "secret:GATEWAY_TOKEN@net.unencrypted:${values.GATEWAY}"
+      timeout: 6m
+output: ${stages.change.output}

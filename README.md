@@ -7,6 +7,7 @@ These packs are ready-made [Corbie](https://github.com/zummed/corbie) machines f
 | `bot` | the conversation, the lookup, the approval and the question it asks |
 | `slack`, `telegram`, `gitlab`, `jira` | a service's listener and calls |
 | `shared` | scripts the others use; `corbie add` writes it with them |
+| `builder` | three machines that list, read and change the files of a tree, through a gateway |
 
 ## Start
 
@@ -25,6 +26,23 @@ less .packs/bot/pages/bot-project.txt
 |---|---|
 | `.packs/bot/pages/bot-project.txt` | making a project, what to run after a change, the common changes, and what a model does |
 | `.packs/bot/pages/bot-design.txt` | the runs that answer a message, what each machine takes and gives, and who may do what |
+
+## The builder
+
+The pack `builder` lets a machine, such as an agent's tool, change a tree's files in the store.
+
+| Machine | Takes | Gives |
+|---|---|---|
+| `builder/list` | `at` | the tree's `version`, and the `paths` of its files |
+| `builder/read` | `at`, `path` | the file's `text`, and the tree's `version` |
+| `builder/change` | `at`, `from`, `write`, `remove` | the new `version`, what the submit did, and each file's `problems` |
+
+1. Run a gateway whose token names the client that owns the tree: `corbie manual gateway`.
+2. Set the value `GATEWAY`, the gateway's host and port, and the secret `GATEWAY_TOKEN`, where the machines are placed.
+3. A change is taken only from the tree's version, so a file read before another change is read again.
+4. After a change, `corbie run export <prefix> <directory>` writes the tree's files into a directory.
+
+Whoever may call `builder/change` writes every machine of the tree, with each `allow:` there. Put it behind an approval.
 
 A pack's starting files are under its `starter/` directory, and `corbie add` with no pack named adds a project's packs again from where they came.
 

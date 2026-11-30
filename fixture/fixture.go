@@ -57,6 +57,19 @@ func Init(dir, bot string, services []string) error {
 	return nil
 }
 
+// Builder is the pack whose machines read and change a tree's files.
+const Builder = "builder"
+
+// Add adds one pack to a project, as corbie add does.
+func Add(dir, name string) error {
+	src, err := pack.Parse(filepath.Join(Root(), name))
+	if err != nil {
+		return err
+	}
+	_, err = pack.Add(dir, src, nil)
+	return err
+}
+
 // Starting gives the text of each starting file of every pack, by its path
 // in a project, for a bot of that name.
 func Starting(bot string) map[string]string {
