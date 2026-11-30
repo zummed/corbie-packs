@@ -1,2 +1,2 @@
-// Gives the version of the tree at input.at, and the path of each of its files.
-return trees.list(input.at)
+// Gives the version of the exported tree input.tree, and the path of each of its files.
+return { version: input.tree.version, paths: Object.keys(input.tree.files).sort() }

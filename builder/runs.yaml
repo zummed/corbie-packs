@@ -1,0 +1,13 @@
+# `at` is a prefix, such as /house, and `limit` the most runs to give, 100
+# by default. It gives `runs`, the runs at the prefix or under it, the
+# newest first, each as `corbie run ls --json` gives it.
+flow: builder-runs
+description: Lists the runs at a prefix or under it, the newest first.
+input: { at: string, limit: "number?" }
+stages:
+  ls:
+    job:
+      client: ls
+      input: { at: "${input.at}", limit: "${input.limit ?? 100}" }
+      allow: ["runs:${input.at}"]
+output: ${stages.ls.output}

@@ -5,11 +5,10 @@ flow: builder-read
 description: Reads one file of a tree, with the tree's version.
 input: { at: string, path: string }
 stages:
+  export:
+    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
   read:
     job:
       script: .packs/builder/read.js
-      input: { at: "${input.at}", path: "${input.path}" }
-      trees: ["${input.at}"]
-      allow: ["at:${input.at}"]
-      timeout: 2m
+      input: { tree: "${stages.export.output}", path: "${input.path}" }
 output: ${stages.read.output}

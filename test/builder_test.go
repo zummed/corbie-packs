@@ -101,8 +101,10 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	if changed.Status != "done" || got["submitted"] != true || len(got["problems"].([]any)) != 0 {
 		t.Fatalf("the change ended %s with %v: %s", changed.Status, changed.Output, changed.Error)
 	}
-	// Corbie records the tree a moment after the run ends.
-	w.until("the tree changed", func() bool { return w.version() != version })
+	// The tree is recorded when the run ends, and the run gives its version.
+	if now := w.version(); now == version || got["version"] != now {
+		t.Fatalf("the tree is at %s after the change, which gave %v", now, got["version"])
+	}
 	for _, at := range []string{"/house/hall", "/house/stairs"} {
 		id, err := w.Start(context.Background(), client.Start{At: at})
 		if err != nil {
@@ -123,13 +125,13 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version, "write": map[string]any{"hall.js": "return 1"}}); run.Status != "failed" || !strings.Contains(run.Error, "read the files again") {
 		t.Errorf("a change from the version before ended %s: %s", run.Status, run.Error)
 	}
-	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "remove": []any{"notes.md"}}); run.Status != "failed" || !strings.Contains(run.Error, "holds no file notes.md to remove") {
+	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "remove": []any{"notes.md"}}); run.Status != "failed" || !strings.Contains(run.Error, "notes.md") {
 		t.Errorf("a change that removes an absent file ended %s: %s", run.Status, run.Error)
 	}
 	// A tree with a file that is no machine is not submitted: the change
 	// gives what is wrong, and the tree is as it was.
 	broken := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "write": map[string]any{"hall.yaml": "flow: hall\nstages: 3\n", "hall.js": "return 2"}})
-	if got, _ := broken.Output.(map[string]any); broken.Status != "done" || got["submitted"] != false || len(got["problems"].([]any)) != 1 || !strings.HasPrefix(got["problems"].([]any)[0].(string), "hall.yaml: ") {
+	if got, _ := broken.Output.(map[string]any); broken.Status != "done" || got["submitted"] != false || len(got["problems"].([]any)) != 1 || got["problems"].([]any)[0].(map[string]any)["path"] != "hall.yaml" || got["version"] != tree.Version {
 		t.Fatalf("a change to no machine ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
 	}
 	quiet()
@@ -176,7 +178,6 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	if changed.Status != "done" {
 		t.Fatalf("the change ended %s: %s", changed.Status, changed.Error)
 	}
-	w.until("the tree changed", func() bool { return w.version() != version })
 	if r := w.syncAt(w.Client, house, "/house"); r.Taken || !strings.Contains(r.Refused, "corbie run export /house "+house) {
 		t.Fatalf("the directory's submit gave %+v", r)
 	}
@@ -187,5 +188,39 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	put(t, house, map[string]string{"hall.js": string(tree.Files["hall.js"])})
 	if r := w.syncAt(w.Client, house, "/house"); !r.Taken {
 		t.Fatalf("after the export the directory's submit was refused: %s", r.Refused)
+	}
+}
+
+// The builder lists the runs at a prefix, and gives one of them with its
+// record.
+func TestBuilderReadsRuns(t *testing.T) {
+	w, _ := builderWorld(t)
+	id, err := w.Start(context.Background(), client.Start{At: "/house/hall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Wait(context.Background(), id, interval); err != nil {
+		t.Fatal(err)
+	}
+	listed := w.ended("builder/runs.yaml", map[string]any{"at": "/house"})
+	out, _ := listed.Output.(map[string]any)
+	runs, _ := out["runs"].([]any)
+	if listed.Status != "done" || len(runs) != 1 || runs[0].(map[string]any)["id"] != id {
+		t.Fatalf("the list of runs ended %s with %v: %s", listed.Status, listed.Output, listed.Error)
+	}
+	shown := w.ended("builder/run.yaml", map[string]any{"at": "/house", "run": id, "record": true})
+	run, _ := shown.Output.(map[string]any)
+	record, _ := run["record"].([]any)
+	if shown.Status != "done" || run["status"] != "done" || run["output"] != "the hall is dark" || len(record) == 0 {
+		t.Fatalf("the run was shown as %v, ended %s: %s", shown.Output, shown.Status, shown.Error)
+	}
+	plain := w.ended("builder/run.yaml", map[string]any{"at": "/house", "run": id})
+	if run, _ := plain.Output.(map[string]any); plain.Status != "done" || run["record"] != nil || run["id"] != id {
+		t.Fatalf("the run with no record was shown as %v, ended %s: %s", plain.Output, plain.Status, plain.Error)
+	}
+	// A run outside the prefix the job is allowed is refused.
+	other := w.ended("builder/runs.yaml", map[string]any{"at": "/project"})
+	if run := w.ended("builder/run.yaml", map[string]any{"at": "/house", "run": other.ID}); run.Status != "failed" {
+		t.Errorf("a run outside the prefix was shown: %v", run.Output)
 	}
 }

@@ -1,3 +1,4 @@
-// Gives the text of the file input.path of the tree at input.at.
-const text = trees.read(input.at, { path: input.path })
-return { version: trees.list(input.at).version, text }
+// Gives the text of the file input.path of the exported tree input.tree.
+const file = input.tree.files[input.path]
+if (!file) throw new Error(`the tree ${input.tree.at} holds no file ${input.path}`)
+return { version: input.tree.version, text: blobs.read(file) }

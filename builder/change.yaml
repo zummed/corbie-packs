@@ -3,24 +3,39 @@
 # to write, its text by its path, and `remove` the paths of the files to
 # remove. The tree's other files stay.
 #
-# It gives `submitted`, and `problems`: what is wrong with each file that is
-# no machine, a line for each. A tree with a problem is not submitted, and
-# is as it was. Corbie records a submitted tree a moment after the run ends.
+# It gives:
+#   submitted   whether the tree was submitted
+#   problems    what is wrong with each file that is no machine: { path, text }
+#   version     the tree's version after the run
+#   missing     the secrets and values the files use that are not set
+#   untrusted   the clients the files' read: lists that the controller does not trust
 #
-# The run fails when the tree is no longer at `from`.
+# A tree with a problem is not submitted, and is as it was. The run fails
+# when the tree is no longer at `from`.
 flow: builder-change
 description: Writes and removes files of a tree, and submits the tree.
 input: { at: string, from: string, write: "map?", remove: "list?" }
 stages:
-  change:
+  export:
+    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
+  build:
     job:
       script: .packs/builder/change.js
       input:
-        at: "${input.at}"
+        tree: "${stages.export.output}"
         from: "${input.from}"
         write: "${input.write ?? {}}"
         remove: "${input.remove ?? []}"
-      trees: ["${input.at}"]
-      allow: ["at:${input.at}"]
       timeout: 5m
-output: ${stages.change.output}
+  submit:
+    when: ${stages.build.output.problems.length == 0}
+    job:
+      client: submit
+      input: { at: "${input.at}", tree: "${stages.build.output.tree}" }
+      allow: ["at:${input.at}"]
+output:
+  submitted: ${stages.build.output.problems.length == 0}
+  problems: ${stages.build.output.problems}
+  version: ${stages.submit.output?.version ?? stages.export.output.version}
+  missing: ${stages.submit.output?.missing ?? []}
+  untrusted: ${stages.submit.output?.untrusted ?? []}

@@ -29,19 +29,22 @@ less .packs/bot/pages/bot-project.txt
 
 ## The builder
 
-The pack `builder` lets a machine, such as an agent's tool, change a tree's files in the store.
+The pack `builder` lets a machine, such as an agent's tool, change a tree's files in the store and read its runs.
 
 | Machine | Takes | Gives |
 |---|---|---|
 | `builder/list` | `at` | the tree's `version`, and the `paths` of its files |
 | `builder/read` | `at`, `path` | the file's `text`, and the tree's `version` |
-| `builder/change` | `at`, `from`, `write`, `remove` | `submitted`, and the `problems` of each file that is no machine |
+| `builder/change` | `at`, `from`, `write`, `remove` | `submitted`, the `problems` of each file that is no machine, and the tree's `version` |
+| `builder/runs` | `at`, `limit` | `runs`, the runs at the prefix or under it, the newest first |
+| `builder/run` | `at`, `run`, `record` | the run, as `corbie run show --json` gives it, with its record when asked |
 | `builder/manual` | `page` | a page of Corbie's manual; with no `page`, the list of pages |
 
-1. Each machine's job names the tree in `trees:` and is allowed `at:` for it, so the client that submits these machines owns the tree, with `at:` for it in its ceiling.
-2. A change is taken only from the tree's version, so a file read before another change is read again.
-3. A tree with a file that is no machine is not submitted, and is as it was.
-4. After a change, `corbie run export <prefix> <directory>` writes the tree's files into a directory.
+1. A job with `client: export` reads the tree, a script changes its files and builds it with `trees.build`, and a job with `client: submit` submits it.
+2. The jobs are allowed `at:` or `runs:` for the prefix, so the client that submits these machines owns the tree, with `at:` for it in its ceiling.
+3. A change is taken only from the tree's version, so a file read before another change is read again.
+4. A tree with a file that is no machine is not submitted. `problems` gives each one's `path` and `text`.
+5. After a change, `corbie run export <prefix> <directory>` writes the tree's files into a directory.
 
 Whoever may call `builder/change` writes every machine of the tree, with each `allow:` there. Put it behind an approval.
 

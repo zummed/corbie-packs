@@ -5,7 +5,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 ## Where to start
 
 - `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person or a model makes and changes a project. `README.md` is the front page on GitHub.
-- `builder/`: machines that list, read and change a tree's files with Corbie's plugin `trees`, and one that gives a page of Corbie's manual.
+- `builder/`: machines that list, read and change a tree's files and read its runs, with jobs that do a client's act, and one that gives a page of Corbie's manual.
 - `slack/`, `telegram/`, `gitlab/`, `jira/`: a service's pack, its listener and calls. `shared/`: the pack of scripts the others use, which `corbie add` writes with a pack whose files name `.packs/shared/`.
 - `<pack>/starter/`: a pack's starting files, a project's first files, which hold no agent and no toolkit. `BOT` in a path or a text there is the bot's name, which `corbie add --set BOT=<name>` writes, and `<service>/starter/BOT/<service>/` holds a service's router and placed calls.
 - `fixture/fixture.go`: what the tests use to make a project from the packs.
@@ -61,7 +61,7 @@ Words:
 - One word for one thing, the same in the docs, the code and what is printed. A word with two meanings is a fault, and so is a second word for the same thing. A word is changed everywhere or not at all.
 - Corbie's words are the packs' words. These are settled:
   - **machine**: a YAML definition of type flow, statechart, agent, decision or toolkit. Never a computer.
-  - **job**: the `job:` block of a stage, a state or a tool, and the `before:` or `after:` of a hook. A job is a script, a machine, or a send. A machine is named by its file (`machine:`) or by its location (`call:`), and a send delivers an event and returns nothing. A runner executes a script; a machine named by its file runs as a child run, and one named by its location as a run of its own whose result is the job's output.
+  - **job**: the `job:` block of a stage, a state or a tool, and the `before:` or `after:` of a hook. A job is a script, a machine, a send, or a client's act. A machine is named by its file (`machine:`) or by its location (`call:`), a send delivers an event and returns nothing, and a client's act (`client:`) is one the controller carries out as the client of the run's tree. A runner executes a script; a machine named by its file runs as a child run, and one named by its location as a run of its own whose result is the job's output.
   - **hook**: a job a definition names under `hooks:`, which runs before or after other jobs.
   - **run**: one execution of a machine, which a client starts, lists and shows.
   - **directory**, never "folder". **computer**, never "machine".
