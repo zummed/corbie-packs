@@ -1,7 +1,7 @@
 # `at` is a tree's prefix, and `from` the version of the tree the change was
 # made from, which builder/list and builder/read give. `write` is each file
-# to write, its text by its path, and `remove` the paths of the files to
-# remove. The tree's other files stay.
+# to write, its `path` and its whole `text`, and `remove` the paths of the
+# files to remove. The tree's other files stay.
 #
 # It gives:
 #   submitted   whether the tree was submitted
@@ -14,7 +14,20 @@
 # when the tree is no longer at `from`.
 flow: builder-change
 description: Writes and removes files of a tree, and submits the tree.
-input: { at: string, from: string, write: "map?", remove: "list?" }
+input:
+  type: object
+  required: [at, from]
+  properties:
+    at: { type: string }
+    from: { type: string }
+    write:
+      type: array
+      items:
+        type: object
+        required: [path, text]
+        additionalProperties: false
+        properties: { path: { type: string }, text: { type: string } }
+    remove: { type: array, items: { type: string } }
 stages:
   export:
     job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
@@ -24,7 +37,7 @@ stages:
       input:
         tree: "${stages.export.output}"
         from: "${input.from}"
-        write: "${input.write ?? {}}"
+        write: "${input.write ?? []}"
         remove: "${input.remove ?? []}"
       timeout: 5m
   submit:
