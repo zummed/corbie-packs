@@ -44,7 +44,7 @@ The pack `builder` lets a machine, such as an agent's tool, change a tree's file
 2. The jobs are allowed `at:` or `runs:` for the prefix, so the client that submits these machines owns the tree, with `at:` for it in its ceiling.
 3. A change is taken only from the tree's version, so a file read before another change is read again.
 4. A tree with a file that is no machine is not submitted. `problems` gives each one's `path` and `text`.
-5. After a change, `corbie run export <prefix> <directory>` writes the tree's files into a directory.
+5. After a change, the store holds files a directory lacks. `corbie run diff <prefix> <directory>` lists them, `corbie run export <prefix> <directory>` writes them there, and a submit from a directory that lacks them is refused without `--force`.
 
 Whoever may call `builder/change` writes every machine of the tree, with each `allow:` there. Put it behind an approval.
 

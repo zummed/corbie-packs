@@ -64,7 +64,7 @@ func builderWorld(t *testing.T) (*world, string) {
 // version gives the version of the tree /house.
 func (w *world) version() string {
 	w.t.Helper()
-	tree, err := w.Export(context.Background(), "/house", "", 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0, interval)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 			t.Errorf("after the change %s ended %+v: %v", at, run, err)
 		}
 	}
-	tree, err := w.Export(context.Background(), "/house", "", 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0, interval)
 	if err != nil || len(tree.Files) != 4 || tree.Files["notes.md"] != nil || string(tree.Files["logo.bin"]) != "\xff\xfe\x00" ||
 		!strings.HasPrefix(string(tree.Files["hall.yaml"]), "# The hall's light.\n") {
 		t.Fatalf("the tree now holds %v: %v", slices.Sorted(mapKeys(tree.Files)), err)
@@ -169,7 +169,8 @@ func mapKeys(files map[string][]byte) func(func(string) bool) {
 }
 
 // After the builder has changed a tree, a submit from the directory it came
-// from is refused until an export has written the tree's files there.
+// from is refused while the directory differs from the tree in a file the
+// tree holds. With the tree's files written there, it is taken.
 func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	w, house := builderWorld(t)
 	listed := w.ended("builder/list.yaml", map[string]any{"at": "/house"})
@@ -178,10 +179,10 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	if changed.Status != "done" {
 		t.Fatalf("the change ended %s: %s", changed.Status, changed.Error)
 	}
-	if r := w.syncAt(w.Client, house, "/house"); r.Taken || !strings.Contains(r.Refused, "corbie run export /house "+house) {
+	if r := w.syncAt(w.Client, house, "/house"); r.Taken || !strings.Contains(r.Refused, "differs in 1") || !strings.Contains(r.Refused, "corbie run diff /house "+house) {
 		t.Fatalf("the directory's submit gave %+v", r)
 	}
-	tree, err := w.Export(context.Background(), "/house", house, 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0, interval)
 	if err != nil {
 		t.Fatal(err)
 	}
