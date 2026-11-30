@@ -143,6 +143,22 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	}
 }
 
+// The builder gives the list of the manual's pages, and one page by its name.
+func TestBuilderGivesAPageOfTheManual(t *testing.T) {
+	w, _ := builderWorld(t)
+	listed := w.ended("builder/manual.yaml", map[string]any{})
+	if text, _ := listed.Output.(string); listed.Status != "done" || !strings.Contains(text, "\nflow   Flow: a flow runs each stage once") || !strings.Contains(text, "\nhttp   http: this plugin sends HTTP requests.") {
+		t.Fatalf("the list ended %s with %v: %s", listed.Status, listed.Output, listed.Error)
+	}
+	page := w.ended("builder/manual.yaml", map[string]any{"page": "statechart"})
+	if text, _ := page.Output.(string); page.Status != "done" || !strings.HasPrefix(text, "Statechart: a statechart is in one state at a time") {
+		t.Fatalf("the page ended %s with %v: %s", page.Status, page.Output, page.Error)
+	}
+	if run := w.ended("builder/manual.yaml", map[string]any{"page": "nothing"}); run.Status != "failed" || !strings.Contains(run.Error, `the manual has no page "nothing"`) {
+		t.Errorf("a page that is none ended %s: %s", run.Status, run.Error)
+	}
+}
+
 // mapKeys gives the keys of a tree's files.
 func mapKeys(files map[string][]byte) func(func(string) bool) {
 	return func(yield func(string) bool) {

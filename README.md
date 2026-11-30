@@ -7,7 +7,7 @@ These packs are ready-made [Corbie](https://github.com/zummed/corbie) machines f
 | `bot` | the conversation, the lookup, the approval and the question it asks |
 | `slack`, `telegram`, `gitlab`, `jira` | a service's listener and calls |
 | `shared` | scripts the others use; `corbie add` writes it with them |
-| `builder` | three machines that list, read and change the files of a tree, through a gateway |
+| `builder` | machines that list, read and change the files of a tree, through a gateway, and give a page of the manual |
 
 ## Start
 
@@ -36,6 +36,7 @@ The pack `builder` lets a machine, such as an agent's tool, change a tree's file
 | `builder/list` | `at` | the tree's `version`, and the `paths` of its files |
 | `builder/read` | `at`, `path` | the file's `text`, and the tree's `version` |
 | `builder/change` | `at`, `from`, `write`, `remove` | the new `version`, what the submit did, and each file's `problems` |
+| `builder/manual` | `page` | a page of Corbie's manual; with no `page`, the list of pages |
 
 1. Run a gateway whose token names the client that owns the tree: `corbie manual gateway`.
 2. Set the value `GATEWAY`, the gateway's host and port, and the secret `GATEWAY_TOKEN`, where the machines are placed.
