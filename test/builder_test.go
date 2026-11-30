@@ -13,11 +13,6 @@ import (
 	"github.com/zummed/corbie-packs/fixture"
 )
 
-// file is one file of a change's write.
-func file(path, text string) map[string]any {
-	return map[string]any{"path": path, "text": text}
-}
-
 // put writes the files of a directory as they are, each by its path from it.
 func put(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
@@ -100,7 +95,7 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	}
 
 	changed := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version,
-		"write":  []any{file("hall.js", `return "the hall is lit"`), file("stairs.yaml", "flow: stairs\nstages:\n  say: { job: { script: ./hall.js } }\n")},
+		"write":  map[string]any{"hall.js": `return "the hall is lit"`, "stairs.yaml": "flow: stairs\nstages:\n  say: { job: { script: ./hall.js } }\n"},
 		"remove": []any{"notes.md"}})
 	got, _ := changed.Output.(map[string]any)
 	if changed.Status != "done" || got["submitted"] != true || len(got["problems"].([]any)) != 0 {
@@ -127,7 +122,7 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 
 	// A change made from the version before is refused, and so is one that
 	// removes a file the tree does not hold.
-	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version, "write": []any{file("hall.js", "return 1")}}); run.Status != "failed" || !strings.Contains(run.Error, "read the files again") {
+	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version, "write": map[string]any{"hall.js": "return 1"}}); run.Status != "failed" || !strings.Contains(run.Error, "read the files again") {
 		t.Errorf("a change from the version before ended %s: %s", run.Status, run.Error)
 	}
 	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "remove": []any{"notes.md"}}); run.Status != "failed" || !strings.Contains(run.Error, "notes.md") {
@@ -135,7 +130,7 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	}
 	// A tree with a file that is no machine is not submitted: the change
 	// gives what is wrong, and the tree is as it was.
-	broken := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "write": []any{file("hall.yaml", "flow: hall\nstages: 3\n"), file("hall.js", "return 2")}})
+	broken := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "write": map[string]any{"hall.yaml": "flow: hall\nstages: 3\n", "hall.js": "return 2"}})
 	if got, _ := broken.Output.(map[string]any); broken.Status != "done" || got["submitted"] != false || len(got["problems"].([]any)) != 1 || got["problems"].([]any)[0].(map[string]any)["path"] != "hall.yaml" || got["version"] != tree.Version {
 		t.Fatalf("a change to no machine ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
 	}
@@ -179,7 +174,7 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	w, house := builderWorld(t)
 	listed := w.ended("builder/list.yaml", map[string]any{"at": "/house"})
 	version := listed.Output.(map[string]any)["version"]
-	changed := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version, "write": []any{file("hall.js", `return "the hall is lit"`)}})
+	changed := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version, "write": map[string]any{"hall.js": `return "the hall is lit"`}})
 	if changed.Status != "done" {
 		t.Fatalf("the change ended %s: %s", changed.Status, changed.Error)
 	}
