@@ -496,11 +496,12 @@ func TestApprovalQuestionIsShort(t *testing.T) {
 	write(t, dir, map[string]string{"agents/approve.yaml": "include: .packs/bot/approval.yaml"})
 	w.sync(dir)
 	w.start("agents/approve.yaml", map[string]any{
-		"job": map[string]any{"name": "apply", "run": map[string]any{"machine": "deploys"}, "input": map[string]any{"vm": "web-1", "opts": map[string]any{"force": true}, "diff": "-a\n+b"}},
+		"job": map[string]any{"name": "apply", "run": map[string]any{"machine": "deploys"}, "input": map[string]any{"vm": "web-1", "opts": map[string]any{"force": true}, "diff": "-a\n+b",
+			"steps": []any{map[string]any{"do": "stop"}, map[string]any{"do": "start", "wait": "5s"}}, "tags": []any{"a", "b"}}},
 		"ask": []any{map[string]any{"at": bot + "/telegram/chat/ask", "in": "1"}}, "approvers": "messages:approve", "request": "restart web-1",
 	})
 	question := w.question(map[string]bool{})
-	want := "deploys wants to run apply.\ndiff:\n> -a\n> +b\nopts.force: true\nvm: web-1\n\n> restart web-1"
+	want := "deploys wants to run apply.\ndiff:\n> -a\n> +b\nopts.force: true\nsteps.1.do: stop\nsteps.2.do: start\nsteps.2.wait: 5s\ntags: [\"a\",\"b\"]\nvm: web-1\n\n> restart web-1"
 	if text := w.did(question.ID, "ask")[0]["text"].(string); text != want {
 		t.Errorf("the question is %q, not %q", text, want)
 	}

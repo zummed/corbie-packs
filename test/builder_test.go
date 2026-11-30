@@ -141,6 +141,51 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	}
 }
 
+// An edit puts text in the place of text a file holds exactly once: the
+// rest of the file stays, and edits are made in order, on a new file too.
+// One whose text is not in the file, is there twice, or names no file is a
+// problem, and nothing is submitted.
+func TestBuilderEditsAFile(t *testing.T) {
+	w, _ := builderWorld(t)
+	version := w.version()
+	edit := func(path, find, replace string) map[string]any {
+		return map[string]any{"file": path, "find": find, "replace": replace}
+	}
+	before, _ := w.Export(context.Background(), "/house", 0, interval)
+	changed := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version,
+		"write": map[string]any{"stairs.js": `return "the stairs are dark"`},
+		"edit":  []any{edit("hall.yaml", "# The hall's light.", "# The light of the hall."), edit("hall.yaml", "light of", "lamp of"), edit("stairs.js", "dark", "lit")}})
+	if got, _ := changed.Output.(map[string]any); changed.Status != "done" || got["submitted"] != true {
+		t.Fatalf("the edits ended %s with %v: %s", changed.Status, changed.Output, changed.Error)
+	}
+	after, _ := w.Export(context.Background(), "/house", 0, interval)
+	if was, now := string(before.Files["hall.yaml"]), string(after.Files["hall.yaml"]); now != strings.Replace(was, "# The hall's light.", "# The lamp of the hall.", 1) || now == was {
+		t.Errorf("the edited hall.yaml is %q", now)
+	}
+	if string(after.Files["stairs.js"]) != `return "the stairs are lit"` || string(after.Files["hall.js"]) != string(before.Files["hall.js"]) {
+		t.Errorf("the tree holds stairs.js as %q", after.Files["stairs.js"])
+	}
+	for what, c := range map[string]struct {
+		edit map[string]any
+		want string
+	}{
+		"text that is not there": {edit("hall.yaml", "no such text", "x"), "is not in the file"},
+		"empty text":             {edit("hall.yaml", "", "x"), "is not in the file"},
+		"text that is twice":     {edit("hall.yaml", "hall", "x"), "more than once"},
+		"a file that is absent":  {edit("attic.yaml", "a", "b"), "holds no file at this path"},
+	} {
+		run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": after.Version, "edit": []any{c.edit}, "remove": []any{"hall.js"}})
+		got, _ := run.Output.(map[string]any)
+		problems, _ := got["problems"].([]any)
+		if run.Status != "done" || got["submitted"] != false || len(problems) != 1 || !strings.Contains(problems[0].(map[string]any)["text"].(string), c.want) || problems[0].(map[string]any)["path"] != c.edit["file"] {
+			t.Errorf("an edit of %s ended %s with %v: %s", what, run.Status, run.Output, run.Error)
+		}
+	}
+	if now := w.version(); now != after.Version {
+		t.Errorf("the refused edits left the tree at %s", now)
+	}
+}
+
 // The builder gives the list of the manual's pages, and one page by its name.
 func TestBuilderGivesAPageOfTheManual(t *testing.T) {
 	w, _ := builderWorld(t)
