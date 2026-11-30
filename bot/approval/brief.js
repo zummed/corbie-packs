@@ -29,21 +29,28 @@ function short(value) {
   return `${cut(value, 150)} … (${value.length} characters, the middle left out) … ${end}`
 }
 
-// flat gives each argument as [path, value], a nested key joined by dots.
+// flat gives each argument as [path, value], a nested key joined by dots. A
+// list that holds a map is given item by item, each under its number from 1,
+// and an empty text as "".
 function flat(value, path) {
+  if (Array.isArray(value) && value.some((item) => item && typeof item === "object")) {
+    return value.flatMap((item, i) => flat(item, `${path}.${i + 1}`))
+  }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return [[path, short(typeof value === "string" ? value : JSON.stringify(value))]]
+    return [[path, short(typeof value === "string" && value !== "" ? value : JSON.stringify(value))]]
   }
   return Object.entries(value).flatMap(([key, inner]) => flat(inner, path ? `${path}.${key}` : key))
 }
 
-// shown gives the arguments on one line, or, when one has several lines, a
-// line for each, with those of several lines quoted under their name.
+// WIDE is the longest the arguments are on one line.
+const WIDE = 80
+
+// shown gives the arguments on one line, where they are short, or a line
+// for each, with those of several lines quoted under their name.
 function shown(args) {
   const pairs = flat(args, "").map(([path, value]) => [path ? path + ":" : "", value])
-  if (pairs.every(([, value]) => !value.includes("\n"))) {
-    return pairs.map((pair) => pair.join(" ").trim()).join(" · ")
-  }
+  const together = pairs.map((pair) => pair.join(" ").trim()).join(" · ")
+  if (together.length <= WIDE && !together.includes("\n")) return together
   const line = ([label, value]) =>
     (value.includes("\n") ? `${label}\n${quoted(value)}` : `${label} ${value}`).trim()
   return pairs.map(line).join("\n")

@@ -1,0 +1,67 @@
+# `at` is a tree's prefix, and `from` the version of the tree the change was
+# made from, which builder/list and builder/read give. The tree's other
+# files stay.
+#
+#   edit     each change inside a file the tree holds: { file, find, replace }.
+#            `file` is its path, `find` is text the file holds exactly once,
+#            and `replace` is put in its place. Edits are made in order. An
+#            approval shows a map's names in the order of the alphabet, so
+#            these read as they are written here.
+#   write    each new file, its whole text by its path
+#   remove   the paths of the files to remove
+#
+# A call's arguments are then the change itself, which is what an approval
+# shows.
+#
+# It gives:
+#   submitted   whether the tree was submitted
+#   problems    what is wrong with each edit that cannot be made and each file
+#               that is no machine: { path, text }
+#   version     the tree's version after the run
+#   missing     the secrets and values the files use that are not set
+#   untrusted   the clients the files' read: lists that the controller does not trust
+#
+# A tree with a problem is not submitted, and is as it was. The run fails
+# when the tree is no longer at `from`.
+flow: builder-change
+description: Edits, writes and removes files of a tree, and submits the tree.
+input:
+  type: object
+  required: [at, from]
+  properties:
+    at: { type: string }
+    from: { type: string }
+    edit:
+      type: array
+      items:
+        type: object
+        required: [file, find, replace]
+        additionalProperties: false
+        properties: { file: { type: string }, find: { type: string }, replace: { type: string } }
+    write: { type: object, additionalProperties: { type: string } }
+    remove: { type: array, items: { type: string } }
+stages:
+  export:
+    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
+  build:
+    job:
+      script: .packs/builder/change.js
+      input:
+        tree: "${stages.export.output}"
+        from: "${input.from}"
+        edit: "${input.edit ?? []}"
+        write: "${input.write ?? {}}"
+        remove: "${input.remove ?? []}"
+      timeout: 5m
+  submit:
+    when: ${stages.build.output.problems.length == 0}
+    job:
+      client: submit
+      input: { at: "${input.at}", tree: "${stages.build.output.tree}" }
+      allow: ["at:${input.at}"]
+output:
+  submitted: ${stages.build.output.problems.length == 0}
+  problems: ${stages.build.output.problems}
+  version: ${stages.submit.output?.version ?? stages.export.output.version}
+  missing: ${stages.submit.output?.missing ?? []}
+  untrusted: ${stages.submit.output?.untrusted ?? []}

@@ -1,0 +1,16 @@
+# `at` is a tree's prefix, such as /house. It gives `version`, the tree's
+# version, and `paths`, the path of each of its files.
+#
+# The stage `export` is allowed at: for the tree, so the client that owns
+# this machine's tree owns that tree, with at: for it in its ceiling.
+flow: builder-list
+description: Lists the files of a tree, with the tree's version.
+input: { at: string }
+stages:
+  export:
+    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
+  list:
+    job:
+      script: .packs/builder/list.js
+      input: { tree: "${stages.export.output}" }
+output: ${stages.list.output}

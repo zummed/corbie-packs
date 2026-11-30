@@ -1,0 +1,18 @@
+# `at` is a prefix the run's location is at or under, such as /house, and
+# `run` the run's ID, which builder/runs gives. It gives the run as
+# `corbie run show --json` gives it. With `record: true` the run's `record`
+# is the list of its record's entries: each step, and what each job logged.
+flow: builder-run
+description: Gives one run, and its record when asked.
+input: { at: string, run: string, record: "boolean?" }
+stages:
+  show:
+    job:
+      client: show
+      input: { run: "${input.run}", record: "${input.record ?? false}" }
+      allow: ["runs:${input.at}"]
+  read:
+    job:
+      script: .packs/builder/run.js
+      input: { run: "${stages.show.output}" }
+output: ${stages.read.output}

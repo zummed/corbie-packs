@@ -1,0 +1,2 @@
+# The pack's list of a tree's files.
+include: .packs/builder/list.yaml

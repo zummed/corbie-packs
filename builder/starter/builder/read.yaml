@@ -1,0 +1,2 @@
+# The pack's read of one file of a tree.
+include: .packs/builder/read.yaml

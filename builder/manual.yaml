@@ -1,0 +1,12 @@
+# With no `page` it gives the list of the manual's pages, a line for each.
+# With `page`, a page's name from that list, it gives the page's text.
+flow: builder-manual
+description: >-
+  Gives a page of Corbie's manual, such as flow or scripts; with no page, the list of pages.
+input: { page: "string?" }
+stages:
+  manual:
+    job:
+      script: .packs/builder/manual.js
+      input: { page: "${input.page ?? ''}" }
+output: ${stages.manual.output}
