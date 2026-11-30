@@ -8,10 +8,8 @@ stages:
   read:
     job:
       script: .packs/builder/read.js
-      files: [.packs/builder/gateway.js]
-      input: { gateway: "${values.GATEWAY}", at: "${input.at}", path: "${input.path}" }
-      allow:
-        - "net:${values.GATEWAY}"
-        - "secret:GATEWAY_TOKEN@net.unencrypted:${values.GATEWAY}"
+      input: { at: "${input.at}", path: "${input.path}" }
+      trees: ["${input.at}"]
+      allow: ["at:${input.at}"]
       timeout: 2m
 output: ${stages.read.output}

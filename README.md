@@ -7,7 +7,7 @@ These packs are ready-made [Corbie](https://github.com/zummed/corbie) machines f
 | `bot` | the conversation, the lookup, the approval and the question it asks |
 | `slack`, `telegram`, `gitlab`, `jira` | a service's listener and calls |
 | `shared` | scripts the others use; `corbie add` writes it with them |
-| `builder` | machines that list, read and change the files of a tree, through a gateway, and give a page of the manual |
+| `builder` | machines that list, read and change the files of a tree, and give a page of the manual |
 
 ## Start
 
@@ -35,12 +35,12 @@ The pack `builder` lets a machine, such as an agent's tool, change a tree's file
 |---|---|---|
 | `builder/list` | `at` | the tree's `version`, and the `paths` of its files |
 | `builder/read` | `at`, `path` | the file's `text`, and the tree's `version` |
-| `builder/change` | `at`, `from`, `write`, `remove` | the new `version`, what the submit did, and each file's `problems` |
+| `builder/change` | `at`, `from`, `write`, `remove` | `submitted`, and the `problems` of each file that is no machine |
 | `builder/manual` | `page` | a page of Corbie's manual; with no `page`, the list of pages |
 
-1. Run a gateway whose token names the client that owns the tree: `corbie manual gateway`.
-2. Set the value `GATEWAY`, the gateway's host and port, and the secret `GATEWAY_TOKEN`, where the machines are placed.
-3. A change is taken only from the tree's version, so a file read before another change is read again.
+1. Each machine's job names the tree in `trees:` and is allowed `at:` for it, so the client that submits these machines owns the tree, with `at:` for it in its ceiling.
+2. A change is taken only from the tree's version, so a file read before another change is read again.
+3. A tree with a file that is no machine is not submitted, and is as it was.
 4. After a change, `corbie run export <prefix> <directory>` writes the tree's files into a directory.
 
 Whoever may call `builder/change` writes every machine of the tree, with each `allow:` there. Put it behind an approval.
