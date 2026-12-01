@@ -111,6 +111,22 @@ A page of the packs is written as Corbie's are:
 - A page of Corbie's is named as `corbie manual <page>`, and a page of the packs by its path in a project, as `.packs/bot/pages/bot-design.txt`. A page ends with a `Reference` list of pages.
 - Do not add a page without asking the author. The aim is fewer and shorter pages.
 
+## Agent skills
+
+The engineering skills of github.com/mattpocock/skills are in `.claude/skills/`.
+
+### Issue tracker
+
+Issues live in this repository's GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and one `docs/adr/` at the root. See `docs/agents/domain.md`.
+
 ## Commits
 
 - The message starts with the area.
