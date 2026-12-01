@@ -4,6 +4,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 
 ## Where to start
 
+- `GLOSSARY.md`: the packs' own words. Corbie's words are in Corbie's `GLOSSARY.md`.
 - `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person or a model makes and changes a project. `README.md` is the front page on GitHub.
 - `builder/`: machines that list, read and change a tree's files and read its runs, with jobs that do a client's act, and one that gives a page of Corbie's manual.
 - `slack/`, `telegram/`, `gitlab/`, `jira/`: a service's pack, its listener and calls. `shared/`: the pack of scripts the others use, which `corbie add` writes with a pack whose files name `.packs/shared/`.
@@ -59,18 +60,10 @@ Words:
 - Name the real thing: the field (`allow:`, `job:`), the command, the status (`denied`), the path.
 - No metaphor and no soft verbs. Not "decides", "reaches", "touches", "meets", "holds on to", "is owed", "stands", "says so". Not "unless it says": write "by default".
 - One word for one thing, the same in the docs, the code and what is printed. A word with two meanings is a fault, and so is a second word for the same thing. A word is changed everywhere or not at all.
-- Corbie's words are the packs' words. These are settled:
-  - **machine**: a YAML definition of type flow, statechart, agent, decision or toolkit. Never a computer.
-  - **job**: the `job:` block of a stage, a state or a tool, and the `before:` or `after:` of a hook. A job is a script, a machine, a send, or a client's act. A machine is named by its file (`machine:`) or by its location (`call:`), a send delivers an event and returns nothing, and a client's act (`client:`) is one the controller carries out as the client of the run's tree. A runner executes a script; a machine named by its file runs as a child run, and one named by its location as a run of its own whose result is the job's output.
-  - **hook**: a job a definition names under `hooks:`, which runs before or after other jobs.
-  - **run**: one execution of a machine, which a client starts, lists and shows.
-  - **directory**, never "folder". **computer**, never "machine".
-  - **controller**, **runner**, **client**: the three kinds of process. **store**: the directory or bucket they share.
-- The packs' own words are settled too:
-  - **service**: Telegram, Slack, GitLab or Jira, and its directory `<bot>/<service>/`. Never "bridge".
-  - **router**, **listener**, **conversation**, **lookup**, **approval**, **question** (a bot's `chat/ask`), **scope**.
-  - **toolkit**, a machine of type toolkit, never "part"; **entry**, an item of an agent's `tools:`; **description**, never "does"; **listed file**, a file `.corbieignore` lists, never "piece".
-- A page does not use words that only the code needs: pass, wake, mark, head, receipt, party. It says what happens instead.
+- Corbie's words are settled in `GLOSSARY.md` of the Corbie repository, and mean the same here. A page does not use the words it lists under "Words only the code uses".
+- The packs' own words are settled in this repository's `GLOSSARY.md`, loaded here. A word is added there when it is settled, before it is used.
+
+@GLOSSARY.md
 
 Sentences:
 
