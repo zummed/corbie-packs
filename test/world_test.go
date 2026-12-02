@@ -86,7 +86,7 @@ func newWorldAs(t *testing.T, name string) *world {
 			t.Fatal(err)
 		}
 	}
-	c := controller.New(ctl, ctlStore)
+	c := controller.New(ctl, ctlStore, client.Reads())
 	c.Now, c.AnyRunner = w.now, true
 	w.controller = c
 	r := runner.New(runnerID, runner.Served{Controller: ctl.Card, Ceiling: ceiling, Store: as(store.Runner, runnerID.Name)})
@@ -213,7 +213,7 @@ func (w *world) corbie(args ...string) string {
 		w.t.Fatal(err)
 	}
 	var out, said bytes.Buffer
-	if status := cli.Run(ctx, append(args, "--config", cfg.Dir), strings.NewReader(""), &out, &said); status != 0 {
+	if status := cli.Run(ctx, cli.Commands, append(args, "--config", cfg.Dir), strings.NewReader(""), &out, &said); status != 0 {
 		w.t.Fatalf("corbie %s ended %d:\n%s%s", strings.Join(args, " "), status, out.String(), said.String())
 	}
 	return out.String()

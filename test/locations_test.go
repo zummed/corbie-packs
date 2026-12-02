@@ -22,7 +22,7 @@ func message(text string) map[string]any { return said("1", "1", text) }
 // A run of another tree, though its client owns both, can neither send a
 // message to the conversation nor call the agent of the project: the
 // conversation receives only from the routers, and the agent only from the
-// conversation.
+// conversation. Each job fails with the refusal.
 func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
@@ -35,9 +35,8 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 		stages:
 		  send: { job: { send: { to: { at: /project/conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
 		  call: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
-		  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
-		output: ${stages.after.output}
-	`, "echo.js": "return input"})
+		output: { send: "${stages.send.error}", call: "${stages.call.error}" }
+	`})
 	if r := w.syncAt(w.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
@@ -45,15 +44,10 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.Wait(context.Background(), id, interval)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Status != "done" || !strings.Contains(fmt.Sprint(w.show(id).Output), "receive") {
-		t.Errorf("the call ended %s with %v: %s", r.Status, w.show(id).Output, r.Error)
-	}
-	if got := undelivered(w, id); len(got) != 1 || !strings.Contains(got[0], "sent to /project/conversation#telegram:1:1:assistant was not delivered") {
-		t.Errorf("the sends noted undelivered are %+v", got)
+	got := stageErrors(t, w, id)
+	if !strings.Contains(got["send"], "sent to /project/conversation#telegram:1:1:assistant was not delivered: /project/conversation does not receive") ||
+		!strings.Contains(got["call"], "/project/agents/assistant does not receive a call") {
+		t.Errorf("the stages failed with %q", got)
 	}
 	for _, path := range []string{"conversation.yaml", "agents/assistant.yaml"} {
 		if runs := w.at(path); len(runs) != 0 {

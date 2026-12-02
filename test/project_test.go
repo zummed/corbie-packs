@@ -539,7 +539,7 @@ func TestAddKeepsTheProjectsOwnAgentsFile(t *testing.T) {
 	write(t, dir, map[string]string{"AGENTS.md": mine})
 	var out, said bytes.Buffer
 	args := []string{"add", filepath.Join(fixture.Root(), fixture.Bot), "--set", "BOT=" + bot, "--in", dir}
-	if status := cli.Run(context.Background(), args, strings.NewReader(""), &out, &said); status != 0 {
+	if status := cli.Run(context.Background(), cli.Commands, args, strings.NewReader(""), &out, &said); status != 0 {
 		t.Fatalf("corbie add ended %d:\n%s%s", status, out.String(), said.String())
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != mine {
@@ -667,6 +667,27 @@ const oneMessage = `
 	if (input.do === "post") return { sent: [input.answers || ""] }
 	return {}
 `
+
+// stageErrors waits for a flow to end done, and gives the errors in its
+// output, a mapping of each stage's name to that stage's error.
+func stageErrors(t *testing.T, w *world, id string) map[string]string {
+	t.Helper()
+	run, err := w.Wait(context.Background(), id, interval)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := w.show(id).Output.(map[string]any)
+	if run.Status != "done" || out == nil {
+		t.Fatalf("%s ended %s: %s", run.Machine, run.Status, run.Error)
+	}
+	errs := map[string]string{}
+	for stage, e := range out {
+		if e != nil {
+			errs[stage] = fmt.Sprint(e)
+		}
+	}
+	return errs
+}
 
 // undelivered gives what a run's record notes of the events it sent that were
 // not delivered.

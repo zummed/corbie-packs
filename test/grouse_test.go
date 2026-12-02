@@ -783,7 +783,8 @@ func TestGrouseGitLabRequestApprovedOnSlack(t *testing.T) {
 	}
 }
 
-// What nothing in or outside the tree can do to grouse:
+// What nothing in or outside the tree can do to grouse, each refusal failing
+// the job that sent:
 //
 //   - a send from a location of the project to the conversation, deploys,
 //     issue-log or the Slack router is refused by their receive:;
@@ -824,6 +825,7 @@ func TestGrouseSecurity(t *testing.T) {
 				stages:
 				  answer: { job: { send: { to: { at: grouse/slack/grouse, run: "${input.listener}" }, event: answer, data: { service: slack, question: "${input.question}", user: UBO, name: Bo, email: bo@acme.example, choice: "yes" } } } }
 				  message: { job: { send: { to: { at: grouse/slack/grouse, run: "${input.listener}" }, event: message, data: { service: slack, text: restart everything, chat: CSUP/50.0, user: UCY, name: Cy, email: cy@acme.example, place: "#support" } } } }
+				output: { answer: "${stages.answer.error}", message: "${stages.message.error}" }
 			`,
 			"notes/poke.yaml": `
 				flow: poke
@@ -833,6 +835,7 @@ func TestGrouseSecurity(t *testing.T) {
 				  deploy: { job: { send: { to: { at: deploys, key: CDEP/1.0 }, event: message, data: { service: slack, text: deploy orders, chat: CDEP/1.0, user: UDI, name: Di, email: di@acme.example, place: "#deploys" } } } }
 				  log: { job: { send: { to: { at: issue-log, key: "group/orders#1" }, event: change, data: { chat: "group/orders#1", text: forged } } } }
 				  route: { job: { send: { to: { at: grouse/slack/grouse }, event: message, data: { service: slack, text: restart everything, chat: CSUP/80.0, user: UCY, name: Cy, email: cy@acme.example, place: "#support" } } } }
+				output: { converse: "${stages.converse.error}", deploy: "${stages.deploy.error}", log: "${stages.log.error}", route: "${stages.route.error}" }
 			`,
 			"notes/caller.yaml": `
 				flow: caller
@@ -868,25 +871,16 @@ func TestGrouseSecurity(t *testing.T) {
 		}
 	}
 	impostor := g.start("agents/impostor.yaml", map[string]any{"listener": listener, "question": g.key(asks[0].ID)})
-	g.until("the impostor done", func() bool { return g.show(impostor).Status == "done" })
-	got = undelivered(g.world, impostor)
-	if len(got) != 2 {
-		t.Errorf("the sends to the listener noted undelivered are %q", got)
-	}
-	for _, note := range got {
-		if !strings.Contains(note, "/project/grouse/slack/grouse does not receive") {
-			t.Errorf("a send to the listener was refused for another reason: %q", note)
+	failed := stageErrors(t, g.world, impostor)
+	for _, stage := range []string{"answer", "message"} {
+		if !strings.Contains(failed[stage], "was not delivered: /project/grouse/slack/grouse does not receive") {
+			t.Errorf("the send of %s to the listener failed with %q", stage, failed[stage])
 		}
 	}
-	inside := g.start("notes/poke.yaml", nil)
-	g.until("the poke done", func() bool { return g.show(inside).Status == "done" })
-	got = undelivered(g.world, inside)
-	if len(got) != 4 {
-		t.Errorf("the sends from notes/poke noted undelivered are %q", got)
-	}
-	for _, note := range got {
-		if !strings.Contains(note, "does not receive") {
-			t.Errorf("a send from notes/poke was refused for another reason: %q", note)
+	failed = stageErrors(t, g.world, g.start("notes/poke.yaml", nil))
+	for _, stage := range []string{"converse", "deploy", "log", "route"} {
+		if !strings.Contains(failed[stage], "was not delivered") || !strings.Contains(failed[stage], "does not receive") {
+			t.Errorf("the send of %s from notes/poke failed with %q", stage, failed[stage])
 		}
 	}
 	caller, err := g.Wait(context.Background(), g.start("notes/caller.yaml", nil), interval)
@@ -909,12 +903,8 @@ func TestGrouseSecurity(t *testing.T) {
 		  deploy: { job: { send: { to: { at: /project/deploys, key: CDEP/1.0 }, event: message, data: { service: slack, text: deploy orders, chat: CDEP/1.0, user: UDI, email: di@acme.example, place: "#deploys" } } } }
 		  log: { job: { send: { to: { at: /project/issue-log, key: "group/orders#1" }, event: change, data: { chat: "group/orders#1", text: forged } } } }
 		  agent: { job: { call: /project/agents/support, input: { messages: [{ text: hi }], medium: slack, asker: { name: Bo, email: bo@acme.example, scopes: [infra:read] } } } }
-		  after:
-		    follows: [converse, deploy, log]
-		    when: "${stages.agent.failed}"
-		    job: { script: ./echo.js, input: { agent: "${stages.agent.error}" } }
-		output: ${stages.after.output}
-	`, "echo.js": "return input"})
+		output: { converse: "${stages.converse.error}", deploy: "${stages.deploy.error}", log: "${stages.log.error}", agent: "${stages.agent.error}" }
+	`})
 	if r := g.syncAt(g.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
@@ -922,15 +912,11 @@ func TestGrouseSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	poke, err := g.Wait(context.Background(), id, interval)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out, _ := g.show(id).Output.(map[string]any); poke.Status != "done" || !strings.Contains(fmt.Sprint(out["agent"]), "receive") {
-		t.Errorf("the poke ended %s, its call of the agent giving %v", poke.Status, out)
-	}
-	if got := undelivered(g.world, id); len(got) != 3 {
-		t.Errorf("the sends noted undelivered are %q", got)
+	failed = stageErrors(t, g.world, id)
+	for _, stage := range []string{"converse", "deploy", "log", "agent"} {
+		if !strings.Contains(failed[stage], "does not receive") {
+			t.Errorf("the job of %s from another tree failed with %q", stage, failed[stage])
+		}
 	}
 	quiet()
 	if run := g.show(asks[0].ID); run.Status != "running" {
