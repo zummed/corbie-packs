@@ -14,7 +14,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 
 ## What holds
 
-- **Two ideas**: machine and toolkit. The packs ship flows, statecharts and agents, and files an agent includes (`.packs/bot/agent.yaml`, `.packs/bot/filters/model.yaml`). `people/scopes.yaml` is the one table, and only the lookup reads it. A pack ships no file it reads as configuration. Add no other idea a person must learn.
+- **Two ideas**: machine and toolkit. The packs ship machines, and files an agent includes (`.packs/bot/agent.yaml`, `.packs/bot/filters/model.yaml`). `people/scopes.yaml` is the one table, and only the lookup reads it. A pack ships no file it reads as configuration. Add no other idea a person must learn.
 - **The project's machines say what happens.** A router routes on a message's fields, and the conversation is the project's own file, with its stages written in it. No location is passed in a message's data.
 - **A message is one mapping**, the same from every service, given in `bot/pages/bot-design.txt`. A listener only translates between its service and that mapping, and a call takes the service's own input or the shared `{ in, text }`.
 - **A project's files hold choices; `.packs/` holds what the packs do.** `corbie add` never updates a project's file, so anything a later version may change goes in a pack, outside its `starter/`. A pack's `starter/` holds this version's starting files, and `corbie add` names a project's files that differ from them.
@@ -47,8 +47,8 @@ Scripts:
 - A text or a table a script reads is YAML beside it, which the script loads with `require`.
 - A step that can fail or be tried again alone, needs its own permissions or deserves a line in the record is a stage or a state. A listener is a statechart whose states are its steps.
 - An expression reads a value and picks one; a script computes.
-- A line is at most 100 characters, YAML included where it can be. A function is at most about 20 lines, with a plain name and a one-line comment.
-- A pure library has a check under `test/checks/`, which a test runs.
+- A line of JS or YAML is at most 100 characters. A function is at most about 20 lines, with a plain name and a one-line comment.
+- A library that calls no plugin has a check under `test/checks/`, which a test runs.
 
 ## Writing
 
@@ -94,7 +94,6 @@ Sentences:
 
 - Run Go through mise, which pins the version: `mise exec -- go …`. `mise run check` vets and tests.
 - Pure Go, no cgo. Tests need no network, no container, no key and no model: they run a whole Corbie in the test's process with a stand-in model.
-- One package per area, named as the area is.
 - Until version 1, nothing is kept backwards compatible.
 
 ## Docs
@@ -129,5 +128,5 @@ Single-context: one `GLOSSARY.md` at the root. ADRs go in `docs/adr/` at the roo
 
 ## Commits
 
-- The message starts with the area.
+- The message starts with the area: the pack's directory, or `test`, `fixture` or `tooling`.
 - Never push straight to `main`: push a branch.
