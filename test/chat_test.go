@@ -1056,17 +1056,11 @@ func TestApprovalAnsweredDaysLater(t *testing.T) {
 	// rests a minute before it asks Telegram again: the clock moves on until
 	// the tap is heard.
 	tg.tapOn(t, 0, 1, "yes")
-	w.until(`"tell gave" said in chat 1`, func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
+	poll(w, `"tell gave" said in chat 1`, func() bool {
 		return slices.ContainsFunc(tg.texts("1"), func(s string) bool { return strings.Contains(s, "tell gave") })
 	})
 	tg.dm(1, "thanks")
-	w.until(`"ok: thanks" said in chat 1`, func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
-		return slices.Contains(tg.texts("1"), "ok: thanks")
-	})
+	poll(w, `"ok: thanks" said in chat 1`, func() bool { return slices.Contains(tg.texts("1"), "ok: thanks") })
 	if n := len(model.Calls[len(model.Calls)-1].Messages); n < 5 {
 		t.Errorf("the conversation did not carry on: %d messages", n)
 	}

@@ -348,11 +348,7 @@ func TestJiraOpenedIssueNamingTheBotIsAnswered(t *testing.T) {
 	j.fields = map[string]any{"created": jiraTime(at), "updated": jiraTime(time.Now().Add(-time.Hour)), "description": "[~accountid:acc-bot] the disk is full"}
 	j.mu.Unlock()
 	tick(w, j.asked)
-	w.until("the answer", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
-		return len(j.saying()) >= 1
-	})
+	w.until("the answer", func() bool { return len(j.saying()) >= 1 })
 	tick(w, j.asked)
 	time.Sleep(10 * interval)
 	if got := j.saying(); len(got) != 1 || !strings.Contains(got[0], "the disk is full") || strings.Contains(got[0], "accountid") {
@@ -373,9 +369,7 @@ func TestJiraWithNoEmailNamesTheValue(t *testing.T) {
 	w.value("JIRA_SITE", strings.TrimPrefix(j.URL, "http://"))
 	w.sync(dir)
 	w.kept(router("jira"))
-	w.until("the listener fails naming JIRA_EMAIL", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
+	poll(w, "the listener fails naming JIRA_EMAIL", func() bool {
 		return strings.Contains(strings.Join(failures(w), "\n"), "JIRA_EMAIL")
 	})
 	if j.asked() != 0 {
