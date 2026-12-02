@@ -20,8 +20,8 @@ import (
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
 	"github.com/zummed/corbie/client/cli"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 )
 
 // bot is the name of the bot in every test's project.
@@ -235,9 +235,9 @@ func (w *world) key(question string) string {
 // keyed gives the runs of a keyed location of the project by their key.
 func keyed(w *world, path string) map[string][]*client.Run {
 	out := map[string][]*client.Run{}
-	for _, run := range w.at(path) {
-		if run.Parent == "" {
-			out[run.Key] = append(out[run.Key], run)
+	for _, r := range w.at(path) {
+		if r.Parent == "" {
+			out[r.Key] = append(out[r.Key], r)
 		}
 	}
 	return out
@@ -247,9 +247,9 @@ func keyed(w *world, path string) map[string][]*client.Run {
 // Telegram question that wait for a tap.
 func questions(w *world) []*client.Run {
 	var out []*client.Run
-	for _, run := range w.at(bot + "/telegram/chat/ask.yaml") {
-		if run.Status == "running" && run.Timers == 1 {
-			out = append(out, run)
+	for _, r := range w.at(bot + "/telegram/chat/ask.yaml") {
+		if r.Status == "running" && r.Timers == 1 {
+			out = append(out, r)
 		}
 	}
 	return out
@@ -260,9 +260,9 @@ func (w *world) question(seen map[string]bool) *client.Run {
 	w.t.Helper()
 	var found *client.Run
 	w.until("a question", func() bool {
-		for _, run := range questions(w) {
-			if !seen[run.ID] {
-				found = run
+		for _, r := range questions(w) {
+			if !seen[r.ID] {
+				found = r
 			}
 		}
 		return found != nil
@@ -307,8 +307,8 @@ func TestAskPersonIsAnsweredByATap(t *testing.T) {
 	for _, from := range []string{"3", "1"} {
 		w.tap(question.ID, from, "yes")
 		time.Sleep(10 * interval)
-		if run := w.show(id); run.Status != "running" {
-			t.Fatalf("a tap by %s ended the asker: %+v", from, run)
+		if r := w.show(id); r.Status != "running" {
+			t.Fatalf("a tap by %s ended the asker: %+v", from, r)
 		}
 	}
 	w.tap(question.ID, "2", "no")
@@ -316,8 +316,8 @@ func TestAskPersonIsAnsweredByATap(t *testing.T) {
 	if got := w.show(id).Output; got != "no" {
 		t.Fatalf("the choice was %v", got)
 	}
-	if run := w.show(question.ID); run.Cause.Run == "" || !reflect.DeepEqual(run.Output, map[string]any{"choice": "no", "by": "bob"}) {
-		t.Errorf("the question does not name the run that called it, or gave %v: %+v", run.Output, run)
+	if r := w.show(question.ID); r.Cause.Run == "" || !reflect.DeepEqual(r.Output, map[string]any{"choice": "no", "by": "bob"}) {
+		t.Errorf("the question does not name the run that called it, or gave %v: %+v", r.Output, r)
 	}
 	w.titled(map[string][]string{"chat-ask": {"Well?"}})
 }
@@ -566,9 +566,9 @@ func TestRouterSendsEachPersonToTheirConversation(t *testing.T) {
 	})
 	posted := map[string]bool{}
 	w.until("four replies posted", func() bool {
-		for _, run := range w.at(bot + "/telegram/chat/post.yaml") {
-			if run.Status == "done" {
-				input := w.show(run.ID).Input.(map[string]any)
+		for _, r := range w.at(bot + "/telegram/chat/post.yaml") {
+			if r.Status == "done" {
+				input := w.show(r.ID).Input.(map[string]any)
 				for _, line := range strings.Split(fmt.Sprint(input["text"]), "\n") {
 					posted[fmt.Sprint(input["in"], " ", line)] = true
 				}
@@ -592,11 +592,11 @@ func sayings(t *testing.T, w *world) map[string]map[string]any {
 		t.Fatal(err)
 	}
 	said := map[string]map[string]any{}
-	for _, run := range runs {
-		if !strings.HasSuffix(run.Machine, "-chat-post") {
+	for _, r := range runs {
+		if !strings.HasSuffix(r.Machine, "-chat-post") {
 			continue
 		}
-		input := w.show(run.ID).Input.(map[string]any)
+		input := w.show(r.ID).Input.(map[string]any)
 		text := input["text"].(string)
 		if said[text] == nil {
 			said[text] = map[string]any{}
@@ -619,8 +619,8 @@ func posts(t *testing.T, w *world, text string) int {
 		t.Fatal(err)
 	}
 	n := 0
-	for _, run := range runs {
-		if strings.HasSuffix(run.Machine, "-chat-post") && w.show(run.ID).Input.(map[string]any)["text"] == text {
+	for _, r := range runs {
+		if strings.HasSuffix(r.Machine, "-chat-post") && w.show(r.ID).Input.(map[string]any)["text"] == text {
 			n++
 		}
 	}
@@ -672,7 +672,7 @@ const oneMessage = `
 // not delivered.
 func undelivered(w *world, id string) []string {
 	var out []string
-	for _, ask := range w.asked(id, instance.AskNote) {
+	for _, ask := range w.asked(id, run.AskNote) {
 		if strings.Contains(ask.Text, "was not delivered") {
 			out = append(out, ask.Text)
 		}

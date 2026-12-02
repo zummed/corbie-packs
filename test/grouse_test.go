@@ -550,7 +550,7 @@ func TestGrouseNoPressWithinIsNo(t *testing.T) {
 // Di, whose scopes hold orders:read and not orders:write, is shown
 // orders_read_file and not change_file, and her model's call of change_file
 // comes back as no such tool. Ana, who holds both, is shown both. Neither is
-// shown project, which the tool and the entry fix, and neither is offered
+// shown project, which both tools fix, and neither is offered
 // infra.
 func TestGrouseToolsFollowScopes(t *testing.T) {
 	g := newGrouse(t, map[string][]llmstandin.Reply{

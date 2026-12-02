@@ -15,10 +15,10 @@ import (
 	"github.com/zummed/corbie/client/cli"
 	"github.com/zummed/corbie/controller"
 	"github.com/zummed/corbie/identity"
-	"github.com/zummed/corbie/instance"
 	"github.com/zummed/corbie/machine"
 	"github.com/zummed/corbie/permission"
 	"github.com/zummed/corbie/role"
+	"github.com/zummed/corbie/run"
 	"github.com/zummed/corbie/runner"
 	"github.com/zummed/corbie/secret"
 	"github.com/zummed/corbie/store"
@@ -65,7 +65,7 @@ func newWorldAs(t *testing.T, name string) *world {
 	mem := store.NewMemory()
 	w.mem = mem
 	ctl, err1 := identity.New("controller", identity.Controller)
-	run, err2 := identity.New("runner", identity.Runner)
+	runnerID, err2 := identity.New("runner", identity.Runner)
 	me, err3 := identity.New(name, identity.Client)
 	for _, err := range []error{err1, err2, err3} {
 		if err != nil {
@@ -81,7 +81,7 @@ func newWorldAs(t *testing.T, name string) *world {
 		t.Fatal(err)
 	}
 	ceiling := permission.Layer{Allow: []string{"all"}}
-	for _, trust := range []identity.Trust{{Card: run.Card}, {Card: me.Card, Ceiling: ceiling}} {
+	for _, trust := range []identity.Trust{{Card: runnerID.Card}, {Card: me.Card, Ceiling: ceiling}} {
 		if err := identity.WriteTrust(ctx, ctlStore, ctl, trust); err != nil {
 			t.Fatal(err)
 		}
@@ -89,13 +89,13 @@ func newWorldAs(t *testing.T, name string) *world {
 	c := controller.New(ctl, ctlStore)
 	c.Now, c.AnyRunner = w.now, true
 	w.controller = c
-	r := runner.New(run, runner.Served{Controller: ctl.Card, Ceiling: ceiling, Store: as(store.Runner, run.Name)})
+	r := runner.New(runnerID, runner.Served{Controller: ctl.Card, Ceiling: ceiling, Store: as(store.Runner, runnerID.Name)})
 	r.Now, r.Command = w.now, []string{os.Args[0], runner.JobArg}
 	w.me = me
 	w.Client = client.New(me, ctl.Card, as(store.Client, me.Name))
 	w.Client.Now = w.now
 	inbox, stopInbox := ctlStore.Notice(store.Inbox(ctl.Name))
-	jobs, stopJobs := ctlStore.Notice(store.Inbox(run.Name))
+	jobs, stopJobs := ctlStore.Notice(store.Inbox(runnerID.Name))
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -158,7 +158,7 @@ func (w *world) clientValue(at, name, value string) {
 // the test when the set was refused.
 func (w *world) taken(message string, err error) {
 	w.t.Helper()
-	var receipt *instance.Receipt
+	var receipt *run.Receipt
 	if err == nil {
 		receipt, err = w.WaitReceipt(context.Background(), message, 0, interval)
 	}
@@ -233,7 +233,7 @@ func (w *world) sync(dir string) {
 
 // syncAt submits a directory as a tree at a prefix, by a client, and stays
 // until each run it cancelled has ended and each run it started is taken.
-func (w *world) syncAt(c *client.Client, dir, at string) *instance.Receipt {
+func (w *world) syncAt(c *client.Client, dir, at string) *run.Receipt {
 	w.t.Helper()
 	tree, err := client.ReadTree(dir, at)
 	if err != nil {
@@ -317,9 +317,9 @@ func (w *world) record(id string) []client.Entry {
 
 // asked gives what the steps of a run and its children asked for, of one
 // kind.
-func (w *world) asked(id, kind string) []instance.Ask {
+func (w *world) asked(id, kind string) []run.Ask {
 	w.t.Helper()
-	var out []instance.Ask
+	var out []run.Ask
 	for _, e := range w.record(id) {
 		for _, a := range e.Asks {
 			if a.Kind == kind {
@@ -337,13 +337,13 @@ func (w *world) until(what string, cond func() bool) {
 	for end := time.Now().Add(10 * time.Second); !cond(); {
 		if time.Now().After(end) {
 			if runs, err := w.List(context.Background(), client.Filter{Finished: true}); err == nil {
-				for _, run := range runs {
+				for _, r := range runs {
 					if os.Getenv("PACKS_RUNS") != "" {
-						full := w.show(run.ID)
-						w.t.Logf("%s %s %s in=%v out=%v", run.Machine, run.Status, run.Error, full.Input, full.Output)
+						full := w.show(r.ID)
+						w.t.Logf("%s %s %s in=%v out=%v", r.Machine, r.Status, r.Error, full.Input, full.Output)
 					}
-					if run.Status == "failed" {
-						w.t.Logf("%s failed: %s", run.Machine, w.show(run.ID).Error)
+					if r.Status == "failed" {
+						w.t.Logf("%s failed: %s", r.Machine, w.show(r.ID).Error)
 					}
 				}
 			}
@@ -360,9 +360,9 @@ func (w *world) kept(path string) string {
 	var id string
 	w.until("the run of "+path, func() bool {
 		id = ""
-		for _, run := range w.at(path) {
-			if run.Parent == "" && run.Status == "running" {
-				id = run.ID
+		for _, r := range w.at(path) {
+			if r.Parent == "" && r.Status == "running" {
+				id = r.ID
 			}
 		}
 		return id != ""
@@ -371,9 +371,9 @@ func (w *world) kept(path string) string {
 }
 
 // send sends an event to a run by its ID.
-func (w *world) send(run, event string, data any) {
+func (w *world) send(id, event string, data any) {
 	w.t.Helper()
-	to, err := w.Address(context.Background(), run)
+	to, err := w.Address(context.Background(), id)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -385,11 +385,11 @@ func (w *world) send(run, event string, data any) {
 // show gives a run as it stands.
 func (w *world) show(id string) *client.Run {
 	w.t.Helper()
-	run, err := w.Show(context.Background(), id)
+	r, err := w.Show(context.Background(), id)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return run
+	return r
 }
 
 // titles gives the title of every run of a machine, in order.
@@ -400,9 +400,9 @@ func (w *world) titles(machine string) []string {
 		w.t.Fatal(err)
 	}
 	var out []string
-	for _, run := range runs {
-		if run.Machine == machine {
-			out = append(out, w.show(run.ID).Title)
+	for _, r := range runs {
+		if r.Machine == machine {
+			out = append(out, w.show(r.ID).Title)
 		}
 	}
 	slices.Sort(out)

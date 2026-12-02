@@ -241,7 +241,7 @@ To add the agent:
 - A person `people/scopes.yaml` does not hold is answered by the agent with no toolkit, and the log of that run of `people/find` names the email and the ID it looked for: `corbie run show <id> --record`.
 - The model is given `instructions:` when it opens the toolkit, and is then shown its tool as `orders_read_file`.
 - A tool written `call:` takes its description and arguments from the machine at its location, without the names its `input:` fixes, so the model never names the project. A schedule, another machine or a client can run that machine without the agent.
-- A tool inside a toolkit takes no `when:`, so `change_file`, which only some people are offered, is an entry of the agent.
+- A tool inside a toolkit takes no `when:`, so `change_file`, which only some people are offered, is a tool of the agent.
 - A toolkit's file is a machine, as is each machine in its directory, at the location its path gives, such as `toolkits/infra/restart`.
 - A tool that uses no secret is written in place in the toolkit's file, which costs one file and one run less, and runs at the agent's location. A tool that uses a secret is a machine in the toolkit's directory, called with `call:`, with the secret set at its location or the toolkit's directory, as `--at /my-bot/toolkits/infra`, so the agent's run cannot read it.
 - `change_file` has `approve: true`, so it waits for the agent's hook, the approval, until someone with `orders:approve`, who did not ask, presses yes in `#orders-team`. The channel, the scope and the wait are its `meta:`, which the hook reads as `job.meta`. A no, or no press within a day, goes back to the model as `denied`.
@@ -253,7 +253,7 @@ Common changes
 
   The bot should                                    Change
   look something up, or do something, when asked    a tool in a toolkit, and a machine in its directory when it uses a secret
-  let some people do more                           the when: of an entry in the agent's tools:, and their scopes
+  let some people do more                           the when: of a tool in the agent's tools:, and their scopes
   ask other people about one tool                   that tool's meta:
   answer in one channel with other toolkits         a second agent and conversation, and a rule in the router
   answer some messages with steps of its own        a keyed statechart, and a rule in the router

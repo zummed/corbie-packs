@@ -386,7 +386,7 @@ An agent names each toolkit under `tools:`, as `machine: <its file>`, with a
 `when:` on the agent's input, so only a person whose scopes allow it is
 offered one. A toolkit's run is a child of the agent's, so the agent's hooks
 are for its tools' jobs. A tool written `call: <location>`, in a toolkit or
-as an entry of the agent, takes its description and arguments from that
+in the agent's `tools:`, takes its description and arguments from that
 machine and fixes any of its input. `.packs/bot/pages/bot-project.txt` shows an agent and its toolkit,
 in a directory of its own, under Add an agent.
 
@@ -612,7 +612,7 @@ Who may do what
 1. Corbie's permissions apply first. A job may do only what its `allow:` says, within the ceilings, and a secret goes only to the host it is bound to.
 2. A service's secrets are set at `/my-bot/<bot>/<service>`, and a toolkit's at `/my-bot/toolkits/<name>`, so the agent's run, at `/my-bot/agents/assistant`, cannot read them.
 3. An agent is allowed only its model. Its model calls the agent's own tools, the tools of each toolkit it was offered and opened, and Corbie's tools that read blobs.
-4. An entry of the agent's `tools:`, a toolkit or a tool, is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
+4. A tool in the agent's `tools:`, a toolkit included, is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
 5. A tool marked `approve: true` waits for the agent's hook, the approval, which counts a press only from someone whose scopes hold its approvers.
 
 What the packs do not defend against

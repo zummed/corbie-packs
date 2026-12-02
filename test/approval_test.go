@@ -18,8 +18,8 @@ import (
 
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -87,7 +87,7 @@ func tellCarol() []llmstandin.ToolCall {
 func (w *world) did(id, do string) []map[string]any {
 	w.t.Helper()
 	var out []map[string]any
-	for _, a := range w.ownAsks(id, instance.AskCall) {
+	for _, a := range w.ownAsks(id, run.AskCall) {
 		if in, _ := a.Job.Input.(map[string]any); strings.HasSuffix(a.Location, "/chat/show/"+do) {
 			out = append(out, in)
 		}
@@ -117,8 +117,8 @@ func (w *world) checked(question string, n int) {
 	w.t.Helper()
 	w.until(fmt.Sprintf("%d presses checked", n), func() bool {
 		done := 0
-		for _, run := range stubs(w.t, w, "press") {
-			if run.Parent == question && run.HasEnded() {
+		for _, r := range stubs(w.t, w, "press") {
+			if r.Parent == question && r.HasEnded() {
 				done++
 			}
 		}
@@ -152,13 +152,13 @@ func TestHeldCallWaitsForItsApprovers(t *testing.T) {
 	if got := w.told(question.ID); !slices.Equal(got, want) {
 		t.Fatalf("the pressers were told %q", got)
 	}
-	if run := w.show(question.ID); run.Status != "running" || len(w.did(question.ID, "close")) != 0 {
-		t.Fatalf("a press that does not count ended the question: %s", run.Status)
+	if r := w.show(question.ID); r.Status != "running" || len(w.did(question.ID, "close")) != 0 {
+		t.Fatalf("a press that does not count ended the question: %s", r.Status)
 	}
 	w.press(question.ID, "1", "no")
 	w.until("the agent to end", func() bool { return w.show(agent).HasEnded() })
-	if run := w.show(agent); run.Status != "done" {
-		t.Fatalf("the agent ended %s: %v", run.Status, run.Error)
+	if r := w.show(agent); r.Status != "done" {
+		t.Fatalf("the agent ended %s: %v", r.Status, r.Error)
 	}
 	if got := fmt.Sprint(w.arrived(w.child(agent, "messages_tell"), "done", "tell.approval")); got != "[map[note:alice said no. ok:false]]" {
 		t.Errorf("the approval gave %s", got)
@@ -221,11 +221,11 @@ func TestTwoHeldCallsAreTwoQuestions(t *testing.T) {
 	var first, second *client.Run
 	w.until("two questions", func() bool {
 		first, second = nil, nil
-		for _, run := range questions(w) {
-			if asked := w.did(run.ID, "ask"); len(asked) == 1 && strings.Contains(asked[0]["text"].(string), "first") {
-				first = run
+		for _, r := range questions(w) {
+			if asked := w.did(r.ID, "ask"); len(asked) == 1 && strings.Contains(asked[0]["text"].(string), "first") {
+				first = r
 			} else if len(asked) == 1 && strings.Contains(asked[0]["text"].(string), "second") {
-				second = run
+				second = r
 			}
 		}
 		return first != nil && second != nil
@@ -260,7 +260,7 @@ func TestApprovedToolFails(t *testing.T) {
 	}
 }
 
-// The approver is shown what was asked and, for a held entry of the agent,
+// The approver is shown what was asked and, for a held tool of the agent,
 // what the agent said as it asked, quoted, so that a line the asker or a
 // model led by a message wrote, such as "Tool: progress", never reads as the
 // bot's own.
@@ -325,8 +325,8 @@ func TestQuestionUnansweredWithinIsNo(t *testing.T) {
 	w.until("carol told", func() bool { return len(w.told(question.ID)) == 1 })
 	w.set(w.now().Add(time.Hour + time.Minute))
 	w.until("the asker done", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "done" || fmt.Sprint(run.Output) != "map[choice:no]" {
-		t.Fatalf("the asker ended %s with %v: %s", run.Status, run.Output, run.Error)
+	if r := w.show(id); r.Status != "done" || fmt.Sprint(r.Output) != "map[choice:no]" {
+		t.Fatalf("the asker ended %s with %v: %s", r.Status, r.Output, r.Error)
 	}
 	if closed := w.did(question.ID, "close"); len(closed) != 1 || closed[0]["said"] != "No one answered in time, so the answer is no." {
 		t.Errorf("the question was closed with %v", closed)
@@ -343,8 +343,8 @@ func TestQuestionRefusesEmptyApprovers(t *testing.T) {
 	w.sync(dir)
 	id := w.start("on/asker.yaml", nil)
 	w.until("the asker done", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "/approvers") {
-		t.Errorf("the asker ended %s: %s", run.Status, run.Error)
+	if r := w.show(id); r.Status != "failed" || !strings.Contains(r.Error, "/approvers") {
+		t.Errorf("the asker ended %s: %s", r.Status, r.Error)
 	}
 	if runs := w.at(bot + "/telegram/chat/show/ask.yaml"); len(runs) != 0 {
 		t.Errorf("the question was shown %d times", len(runs))
@@ -380,8 +380,8 @@ func TestQuestionRefusesTheAskerOnlyWhenNamed(t *testing.T) {
 			if got := w.told(question.ID); !slices.Equal(got, []string{"1: You asked for this, so someone else must answer it."}) {
 				t.Fatalf("alice was told %q", got)
 			}
-			if run := w.show(id); run.Status != "running" {
-				t.Fatalf("the asker's own press ended the question: %s", run.Status)
+			if r := w.show(id); r.Status != "running" {
+				t.Fatalf("the asker's own press ended the question: %s", r.Status)
 			}
 		})
 	}
@@ -410,14 +410,14 @@ func TestPressThatCannotBeCheckedDoesNotCount(t *testing.T) {
 		t.Fatalf("the pressers were told %q", got)
 	}
 	failed := false
-	for _, run := range stubs(t, w, "find") {
-		failed = failed || strings.Contains(w.show(run.ID).Error, "the directory is down")
+	for _, r := range stubs(t, w, "find") {
+		failed = failed || strings.Contains(w.show(r.ID).Error, "the directory is down")
 	}
 	if !failed {
 		t.Errorf("the lookup's error is in no run")
 	}
-	if run := w.show(id); run.Status != "running" {
-		t.Fatalf("a press that could not be checked ended the question: %s", run.Status)
+	if r := w.show(id); r.Status != "running" {
+		t.Fatalf("a press that could not be checked ended the question: %s", r.Status)
 	}
 	w.press(question.ID, "1", "no")
 	w.until("the asker done", func() bool { return w.show(id).HasEnded() })
@@ -476,9 +476,9 @@ func TestStatechartAsksForApproval(t *testing.T) {
 	}
 	w.press(question.ID, "2", "yes")
 	w.press(question.ID, "1", "yes")
-	run := keyed(w, "deploys.yaml")["c1"][0]
-	w.until("deploys done", func() bool { return w.show(run.ID).HasEnded() })
-	if got := w.show(run.ID); got.Status != "done" || got.Output != "started group/orders at main" {
+	r := keyed(w, "deploys.yaml")["c1"][0]
+	w.until("deploys done", func() bool { return w.show(r.ID).HasEnded() })
+	if got := w.show(r.ID); got.Status != "done" || got.Output != "started group/orders at main" {
 		t.Fatalf("deploys ended %s with %v: %s", got.Status, got.Output, got.Error)
 	}
 	if got := w.told(question.ID); !slices.Equal(got, []string{"2: You asked for this, so someone else must answer it."}) {
@@ -554,9 +554,9 @@ func TestSlackQuestionTellsAPressThatDoesNotCount(t *testing.T) {
 	}
 	var question *client.Run
 	w.until("the question waiting", func() bool {
-		for _, run := range w.at(bot + "/slack/chat/ask.yaml") {
-			if run.Status == "running" && run.Timers == 1 {
-				question = run
+		for _, r := range w.at(bot + "/slack/chat/ask.yaml") {
+			if r.Status == "running" && r.Timers == 1 {
+				question = r
 			}
 		}
 		return question != nil
@@ -619,9 +619,9 @@ func TestTelegramQuestionAnswersEachTap(t *testing.T) {
 	w.until("the question", func() bool { return len(tg.texts("-5")) == 1 })
 	var question *client.Run
 	w.until("the question waiting", func() bool {
-		for _, run := range w.at(bot + "/telegram/chat/ask.yaml") {
-			if run.Status == "running" && run.Timers == 1 {
-				question = run
+		for _, r := range w.at(bot + "/telegram/chat/ask.yaml") {
+			if r.Status == "running" && r.Timers == 1 {
+				question = r
 			}
 		}
 		return question != nil
@@ -780,9 +780,9 @@ func TestTelegramQuestionFitsTelegram(t *testing.T) {
 	}
 	var question *client.Run
 	w.until("the question waiting", func() bool {
-		for _, run := range w.at(bot + "/telegram/chat/ask.yaml") {
-			if run.Status == "running" && run.Timers == 1 {
-				question = run
+		for _, r := range w.at(bot + "/telegram/chat/ask.yaml") {
+			if r.Status == "running" && r.Timers == 1 {
+				question = r
 			}
 		}
 		return question != nil
@@ -814,9 +814,9 @@ func (w *world) posted(in string) *client.Run {
 	w.t.Helper()
 	var found *client.Run
 	w.until("the question in chat "+in, func() bool {
-		for _, run := range questions(w) {
-			if asked := w.did(run.ID, "ask"); len(asked) == 1 && asked[0]["in"] == in {
-				found = run
+		for _, r := range questions(w) {
+			if asked := w.did(r.ID, "ask"); len(asked) == 1 && asked[0]["in"] == in {
+				found = r
 			}
 		}
 		return found != nil
@@ -869,8 +869,8 @@ func TestApprovalInTwoPlacesIgnoresAPressThatDoesNotCount(t *testing.T) {
 	w.checked(first.ID, 1)
 	quiet()
 	for _, q := range []*client.Run{first, second} {
-		if run := w.show(q.ID); run.Status != "running" || len(w.did(q.ID, "close")) != 0 {
-			t.Fatalf("a press that does not count closed %s: %s", q.ID, run.Status)
+		if r := w.show(q.ID); r.Status != "running" || len(w.did(q.ID, "close")) != 0 {
+			t.Fatalf("a press that does not count closed %s: %s", q.ID, r.Status)
 		}
 	}
 	w.press(second.ID, "1", "no")
@@ -921,7 +921,7 @@ func TestApprovalAsksByTheHookOfEachCall(t *testing.T) {
 		"agents/assistant.yaml": hooksOf(string(agent)),
 	})
 	w.sync(dir)
-	run := w.start("agents/assistant.yaml", asking("tell carol hello, twice"))
+	id := w.start("agents/assistant.yaml", asking("tell carol hello, twice"))
 	tell, shout := w.posted("1"), w.posted("3")
 	for q, want := range map[*client.Run]string{tell: "messages wants to run tell.", shout: "messages wants to run shout."} {
 		if text := w.did(q.ID, "ask")[0]["text"].(string); !strings.HasPrefix(text, want+"\n") {
@@ -930,7 +930,7 @@ func TestApprovalAsksByTheHookOfEachCall(t *testing.T) {
 	}
 	w.press(tell.ID, "1", "no")
 	w.press(shout.ID, "1", "yes")
-	w.until("the agent to end", func() bool { return w.show(run).HasEnded() })
+	w.until("the agent to end", func() bool { return w.show(id).HasEnded() })
 	if got := inputs(t, w, "telegram-chat-post"); len(got) != 1 || got[0]["text"] != "HELLO" {
 		t.Errorf("the held calls ran as %v", got)
 	}
@@ -964,20 +964,20 @@ func TestApprovalPlaceThatFailsLeavesTheOthersAsking(t *testing.T) {
 	id := twoPlaces(w, dir, "9", "1")
 	question := w.posted("1")
 	w.until("the question in chat 9 to fail", func() bool {
-		for _, run := range w.at(bot + "/telegram/chat/ask.yaml") {
-			if run.Status == "failed" {
+		for _, r := range w.at(bot + "/telegram/chat/ask.yaml") {
+			if r.Status == "failed" {
 				return true
 			}
 		}
 		return false
 	})
-	if run := w.show(question.ID); run.Status != "running" {
-		t.Fatalf("the question in chat 1 is %s", run.Status)
+	if r := w.show(question.ID); r.Status != "running" {
+		t.Fatalf("the question in chat 1 is %s", r.Status)
 	}
 	w.press(question.ID, "1", "yes")
 	w.until("the approval to end", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "done" || fmt.Sprint(run.Output) != "map[note:alice said yes. ok:true]" {
-		t.Fatalf("the approval ended %s with %v: %s", run.Status, run.Output, run.Error)
+	if r := w.show(id); r.Status != "done" || fmt.Sprint(r.Output) != "map[note:alice said yes. ok:true]" {
+		t.Fatalf("the approval ended %s with %v: %s", r.Status, r.Output, r.Error)
 	}
 }
 
@@ -988,10 +988,10 @@ func TestApprovalNoPlaceAskedIsNo(t *testing.T) {
 	write(t, dir, standIn(`if (input.do === "ask") throw new Error("chat " + input.in + " is gone")`+"\n"+heard()))
 	id := twoPlaces(w, dir, "8", "9")
 	w.until("the approval to end", func() bool { return w.show(id).HasEnded() })
-	run := w.show(id)
-	note, _ := run.Output.(map[string]any)["note"].(string)
-	if run.Status != "done" || !strings.HasPrefix(note, "The question could not be asked: ") || !strings.Contains(note, "chat 8 is gone") || !strings.Contains(note, "chat 9 is gone") {
-		t.Fatalf("the approval ended %s with %v", run.Status, run.Output)
+	r := w.show(id)
+	note, _ := r.Output.(map[string]any)["note"].(string)
+	if r.Status != "done" || !strings.HasPrefix(note, "The question could not be asked: ") || !strings.Contains(note, "chat 8 is gone") || !strings.Contains(note, "chat 9 is gone") {
+		t.Fatalf("the approval ended %s with %v", r.Status, r.Output)
 	}
 }
 
@@ -1007,7 +1007,7 @@ func TestApprovalWithNoPlaceIsNo(t *testing.T) {
 		"approvers": "messages:approve",
 	})
 	w.until("the approval to end", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "done" || fmt.Sprint(run.Output) != "map[note:No one was asked: the approval's ask names no place. ok:false]" {
-		t.Fatalf("the approval ended %s with %v: %s", run.Status, run.Output, run.Error)
+	if r := w.show(id); r.Status != "done" || fmt.Sprint(r.Output) != "map[note:No one was asked: the approval's ask names no place. ok:false]" {
+		t.Fatalf("the approval ended %s with %v: %s", r.Status, r.Output, r.Error)
 	}
 }

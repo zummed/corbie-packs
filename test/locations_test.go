@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
+	"github.com/zummed/corbie/run"
 )
 
 // These tests are of what a project's tree gives the packs: who may send to its
@@ -45,12 +45,12 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := w.Wait(context.Background(), id, interval)
+	r, err := w.Wait(context.Background(), id, interval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "done" || !strings.Contains(fmt.Sprint(w.show(id).Output), "receive") {
-		t.Errorf("the call ended %s with %v: %s", run.Status, w.show(id).Output, run.Error)
+	if r.Status != "done" || !strings.Contains(fmt.Sprint(w.show(id).Output), "receive") {
+		t.Errorf("the call ended %s with %v: %s", r.Status, w.show(id).Output, r.Error)
 	}
 	if got := undelivered(w, id); len(got) != 1 || !strings.Contains(got[0], "sent to /project/conversation#telegram:1:1:assistant was not delivered") {
 		t.Errorf("the sends noted undelivered are %+v", got)
@@ -74,12 +74,12 @@ func TestAnotherClientCannotCallAService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := gateway.Wait(context.Background(), id, interval)
+	r, err := gateway.Wait(context.Background(), id, interval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "failed" || !strings.Contains(run.Error, "receive") {
-		t.Errorf("the call ended %s: %s", run.Status, run.Error)
+	if r.Status != "failed" || !strings.Contains(r.Error, "receive") {
+		t.Errorf("the call ended %s: %s", r.Status, r.Error)
 	}
 	if runs := w.at(bot + "/telegram/chat/post.yaml"); len(runs) != 0 {
 		t.Errorf("chat/post ran: %v", runs)
@@ -124,8 +124,8 @@ func TestTapReachesOnlyAWaitingQuestion(t *testing.T) {
 	// Only the run the question opened sent anything: the first tap.
 	sent := 0
 	for _, runs := range keyed(w, "answers.yaml") {
-		for _, run := range runs {
-			sent += len(w.ownAsks(run.ID, instance.AskEvent))
+		for _, r := range runs {
+			sent += len(w.ownAsks(r.ID, run.AskEvent))
 		}
 	}
 	if sent != 1 {
@@ -156,12 +156,12 @@ func TestSecretOfAnotherTreeDoesNotReachTheProject(t *testing.T) {
 		  peek: { job: { script: ./peek.js, allow: ["secret:OTHER_TOKEN@net:example.com"] } }
 	`, "on/peek.js": "return 1"})
 	w.sync(dir)
-	run, err := w.Wait(context.Background(), w.start("on/peek.yaml", nil), interval)
+	r, err := w.Wait(context.Background(), w.start("on/peek.yaml", nil), interval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "failed" || !strings.Contains(run.Error, "OTHER_TOKEN") {
-		t.Fatalf("the run ended %s: %s", run.Status, run.Error)
+	if r.Status != "failed" || !strings.Contains(r.Error, "OTHER_TOKEN") {
+		t.Fatalf("the run ended %s: %s", r.Status, r.Error)
 	}
 }
 
@@ -187,13 +187,13 @@ func TestQuietConversationEndsAndTheNextMessageStartsAnother(t *testing.T) {
 	if len(runs) != 2 {
 		t.Fatalf("the conversations are %v", runs)
 	}
-	for _, run := range runs {
-		if run.ID != first && fmt.Sprint(w.show(run.ID).Input.(map[string]any)["text"]) != "two" {
-			t.Errorf("the new conversation's input is %v", w.show(run.ID).Input)
+	for _, r := range runs {
+		if r.ID != first && fmt.Sprint(w.show(r.ID).Input.(map[string]any)["text"]) != "two" {
+			t.Errorf("the new conversation's input is %v", w.show(r.ID).Input)
 		}
 	}
-	for _, run := range w.at("agents/assistant.yaml") {
-		if in := w.show(run.ID).Input.(map[string]any); w.texts(run)[0] == "two" && in["conversation"] != nil {
+	for _, r := range w.at("agents/assistant.yaml") {
+		if in := w.show(r.ID).Input.(map[string]any); w.texts(r)[0] == "two" && in["conversation"] != nil {
 			t.Errorf("the new conversation carried on the old: %v", in)
 		}
 	}
@@ -211,7 +211,7 @@ func TestChangedConversationFinishesWhatItDoes(t *testing.T) {
 	w.sync(dir)
 	w.tap(question.ID, "3", "yes")
 	w.until("the reply said", func() bool { return sayings(t, w)["told"] != nil })
-	if run := w.show(conversation); run.Status != "running" {
-		t.Errorf("the conversation is %s", run.Status)
+	if r := w.show(conversation); r.Status != "running" {
+		t.Errorf("the conversation is %s", r.Status)
 	}
 }

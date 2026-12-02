@@ -20,8 +20,8 @@ import (
 
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 )
 
 // toolModel is a stand-in model that, after a person's message, calls each of
@@ -161,7 +161,7 @@ func (w *world) arrived(id, name, job string) []any {
 // run of a toolkit for the call messages_tell.
 func (w *world) child(id, job string) string {
 	w.t.Helper()
-	for _, a := range w.ownAsks(id, instance.AskChild) {
+	for _, a := range w.ownAsks(id, run.AskChild) {
 		if a.Name == job {
 			return a.Child
 		}
@@ -171,8 +171,8 @@ func (w *world) child(id, job string) string {
 }
 
 // ownAsks gives what a run's own steps asked for, of one kind.
-func (w *world) ownAsks(id, kind string) []instance.Ask {
-	var out []instance.Ask
+func (w *world) ownAsks(id, kind string) []run.Ask {
+	var out []run.Ask
 	for _, e := range w.own(id) {
 		for _, a := range e.Asks {
 			if a.Kind == kind {
@@ -186,9 +186,9 @@ func (w *world) ownAsks(id, kind string) []instance.Ask {
 // running gives the running runs of a machine.
 func running(t *testing.T, w *world, machine string) []*client.Run {
 	var out []*client.Run
-	for _, run := range stubs(t, w, machine) {
-		if run.Status == "running" {
-			out = append(out, run)
+	for _, r := range stubs(t, w, machine) {
+		if r.Status == "running" {
+			out = append(out, r)
 		}
 	}
 	return out
@@ -219,20 +219,20 @@ func TestTraceMessageToToolsAndApproval(t *testing.T) {
 
 	router := w.kept(router("telegram"))
 	// 1. router -> conversation
-	conversation := lastOf(t, "conversation", w.sentFrom(router, instance.AskEvent, location("conversation")))
-	if run := w.show(conversation); run.Cause.Run != router || run.Key != "telegram:1:1:assistant" || run.Title != "telegram dm: tell bob the build is green" {
-		t.Errorf("the conversation is %+v", run)
+	conversation := lastOf(t, "conversation", w.sentFrom(router, run.AskEvent, location("conversation")))
+	if r := w.show(conversation); r.Cause.Run != router || r.Key != "telegram:1:1:assistant" || r.Title != "telegram dm: tell bob the build is green" {
+		t.Errorf("the conversation is %+v", r)
 	}
 	// 2. conversation -> its turn, and the turn -> the agent, by its call
 	var turn string
-	for _, run := range stubs(t, w, "turn") {
-		if run.Parent == conversation {
-			turn = run.ID
+	for _, r := range stubs(t, w, "turn") {
+		if r.Parent == conversation {
+			turn = r.ID
 		}
 	}
-	agent := lastOf(t, "agent", w.sentFrom(turn, instance.AskCall, location("agents/assistant")))
-	if run := w.show(agent); run.Cause.Run != turn || run.Location != location("agents/assistant") || run.Title != "alice: tell bob the build is green" {
-		t.Errorf("the agent is %+v", run)
+	agent := lastOf(t, "agent", w.sentFrom(turn, run.AskCall, location("agents/assistant")))
+	if r := w.show(agent); r.Cause.Run != turn || r.Location != location("agents/assistant") || r.Title != "alice: tell bob the build is green" {
+		t.Errorf("the agent is %+v", r)
 	}
 	// 3. agent -> each tool: its name and input as asked, and its result
 	var names []string
@@ -249,7 +249,7 @@ func TestTraceMessageToToolsAndApproval(t *testing.T) {
 	// record holds the tool's job.
 	clock := w.child(agent, "messages_clock")
 	var clockInput any
-	for _, a := range w.ownAsks(clock, instance.AskScript) {
+	for _, a := range w.ownAsks(clock, run.AskScript) {
 		if a.Name == "clock" {
 			clockInput = a.Job.Input
 		}
@@ -264,14 +264,14 @@ func TestTraceMessageToToolsAndApproval(t *testing.T) {
 		t.Errorf("the agent was given the clock's result as %v", got)
 	}
 	toolkit := w.child(agent, "messages_tell")
-	if run := w.show(toolkit); run.Machine != "messages" || run.Parent != agent {
-		t.Errorf("the toolkit's run is %+v", run)
+	if r := w.show(toolkit); r.Machine != "messages" || r.Parent != agent {
+		t.Errorf("the toolkit's run is %+v", r)
 	}
-	held := w.ownAsks(toolkit, instance.AskHold)
+	held := w.ownAsks(toolkit, run.AskHold)
 	if len(held) != 1 || held[0].Name != "tell" {
 		t.Errorf("the held calls are %+v", held)
 	}
-	told := lastOf(t, "tell's call", w.sentFrom(toolkit, instance.AskCall, location(bot+"/telegram/chat/post")))
+	told := lastOf(t, "tell's call", w.sentFrom(toolkit, run.AskCall, location(bot+"/telegram/chat/post")))
 	if in := fmt.Sprint(w.show(told).Input); in != "map[in:2 text:the build is green]" {
 		t.Errorf("tell's call was given %s", in)
 	}
@@ -280,24 +280,24 @@ func TestTraceMessageToToolsAndApproval(t *testing.T) {
 		t.Errorf("the approval gave the toolkit %v", got)
 	}
 	// 4. approval -> question, and who answered it
-	if run := w.show(approval); run.Machine != "approval" || run.Title != "Approve tell" {
-		t.Errorf("the approval is %+v", run)
+	if r := w.show(approval); r.Machine != "approval" || r.Title != "Approve tell" {
+		t.Errorf("the approval is %+v", r)
 	}
 	// The approval asks in each place with a child run, place, which calls
 	// the question.
 	var place string
-	for _, a := range w.ownAsks(approval, instance.AskChild) {
+	for _, a := range w.ownAsks(approval, run.AskChild) {
 		place = a.Child
 	}
-	asked := lastOf(t, "question", w.sentFrom(place, instance.AskCall, location(bot+"/telegram/chat/ask")))
+	asked := lastOf(t, "question", w.sentFrom(place, run.AskCall, location(bot+"/telegram/chat/ask")))
 	if asked != question.ID || w.show(asked).Cause.Run != place || w.show(place).Parent != approval {
 		t.Errorf("the approval's place called %s, and the question is %s", asked, question.ID)
 	}
 	var answer any
 	var press string
-	for _, run := range stubs(t, w, "press") {
-		if run.Parent == asked {
-			answer, press = w.show(run.ID).Output, run.ID
+	for _, r := range stubs(t, w, "press") {
+		if r.Parent == asked {
+			answer, press = w.show(r.ID).Output, r.ID
 		}
 	}
 	if m, _ := answer.(map[string]any); m["by"] != "alice" || m["counts"] != true {
@@ -308,7 +308,7 @@ func TestTraceMessageToToolsAndApproval(t *testing.T) {
 	recordsAsThePageShows(t, w, map[string]string{
 		"router": router, "conversation": conversation, "turn": turn, "agent": agent,
 		"toolkit": toolkit, "approval": approval, "place": place, "question": asked, "press": press, "tell": told,
-		"find": lastOf(t, "lookup", w.sentFrom(turn, instance.AskCall, location("people/find"))),
+		"find": lastOf(t, "lookup", w.sentFrom(turn, run.AskCall, location("people/find"))),
 	})
 }
 
@@ -414,7 +414,7 @@ func TestNoModelFlowAgentIsFollowed(t *testing.T) {
 	if len(desk) != 1 {
 		t.Fatalf("the desk ran %d times", len(desk))
 	}
-	if asked := lastOf(t, "question", w.sentFrom(desk[0].ID, instance.AskCall, location(bot+"/telegram/chat/ask"))); asked != question.ID || w.show(asked).Cause.Run != desk[0].ID {
+	if asked := lastOf(t, "question", w.sentFrom(desk[0].ID, run.AskCall, location(bot+"/telegram/chat/ask"))); asked != question.ID || w.show(asked).Cause.Run != desk[0].ID {
 		t.Errorf("the desk called %s, the question is %s", asked, question.ID)
 	}
 	if w.show(w.show(desk[0].ID).Cause.Run).Machine != "turn" {
@@ -438,14 +438,14 @@ func TestChangedAgentWhileApprovalWaits(t *testing.T) {
 		t.Errorf("the submit cancelled %v", receipt.Tree.Cancelled)
 	}
 	for _, id := range []string{agent, question.ID} {
-		if run := w.show(id); run.Status != "running" {
-			t.Errorf("%s %s is %s", run.Machine, id, run.Status)
+		if r := w.show(id); r.Status != "running" {
+			t.Errorf("%s %s is %s", r.Machine, id, r.Status)
 		}
 	}
 	w.tap(question.ID, "1", "yes")
 	w.until("the reply said", func() bool { return sayings(t, w)["done: told bob"] != nil })
-	if run := w.show(agent); run.Status != "done" {
-		t.Errorf("the agent ended %s", run.Status)
+	if r := w.show(agent); r.Status != "done" {
+		t.Errorf("the agent ended %s", r.Status)
 	}
 	w.sendTo("conversation.yaml", key("1", "1"), "message", from("1", "again", 11))
 	w.until("a second question", func() bool { return len(questions(w)) == 1 })
@@ -492,18 +492,18 @@ func TestDeletedAgentWhileQuestionWaits(t *testing.T) {
 	}
 	w.sync(dir)
 	w.until("the question to end", func() bool { return w.show(question.ID).HasEnded() })
-	if run := w.show(desk); run.Status != "cancelled" {
-		t.Errorf("the desk is %s", run.Status)
+	if r := w.show(desk); r.Status != "cancelled" {
+		t.Errorf("the desk is %s", r.Status)
 	}
-	if run := w.show(question.ID); run.Status != "cancelled" {
-		t.Errorf("the question is %s", run.Status)
+	if r := w.show(question.ID); r.Status != "cancelled" {
+		t.Errorf("the question is %s", r.Status)
 	}
 	w.until("the asker told", func() bool { return sayings(t, w)["That could not be answered."] != nil })
 	w.sendTo("conversation.yaml", key("2", "2"), "message", from("2", "again", 13))
 	w.until("the asker told again", func() bool { return posts(t, w, "That could not be answered.") == 2 })
 	failed := false
-	for _, run := range stubs(t, w, "turn") {
-		failed = failed || strings.Contains(w.show(run.ID).Error, "agents/assistant")
+	for _, r := range stubs(t, w, "turn") {
+		failed = failed || strings.Contains(w.show(r.ID).Error, "agents/assistant")
 	}
 	if !failed {
 		t.Errorf("no failed turn names the agent's location")
@@ -540,19 +540,19 @@ func TestTapByAStrangerIsShownAndIgnored(t *testing.T) {
 	question := w.question(map[string]bool{})
 	w.tap(question.ID, "9", "yes")
 	w.until("the tap checked", func() bool {
-		for _, run := range stubs(t, w, "press") {
-			if run.Parent == question.ID && run.Status == "done" {
+		for _, r := range stubs(t, w, "press") {
+			if r.Parent == question.ID && r.Status == "done" {
 				return true
 			}
 		}
 		return false
 	})
-	if run := w.show(question.ID); run.Status != "running" {
-		t.Fatalf("the stranger's tap ended the question: %s", run.Status)
+	if r := w.show(question.ID); r.Status != "running" {
+		t.Fatalf("the stranger's tap ended the question: %s", r.Status)
 	}
 	var out any
-	for _, run := range stubs(t, w, "press") {
-		out = w.show(run.ID).Output
+	for _, r := range stubs(t, w, "press") {
+		out = w.show(r.ID).Output
 	}
 	if m, _ := out.(map[string]any); m["by"] != "Stranger" || m["counts"] != false {
 		t.Errorf("the tap's record says %v", out)
@@ -601,8 +601,8 @@ func TestRouterRestartedWhileApprovalWaits(t *testing.T) {
 	routerFile := readFile(t, dir, router("telegram"))
 	removeListener(t, dir)
 	w.sync(dir)
-	if run := w.show(question.ID); run.Status != "running" {
-		t.Fatalf("the question is %s", run.Status)
+	if r := w.show(question.ID); r.Status != "running" {
+		t.Fatalf("the question is %s", r.Status)
 	}
 	if err := os.WriteFile(filepath.Join(dir, router("telegram")), []byte(routerFile), 0o644); err != nil {
 		t.Fatal(err)
@@ -622,11 +622,11 @@ func TestTrailWalksBackwardsFromTheQuestion(t *testing.T) {
 	question := w.question(map[string]bool{})
 	var chain []string
 	for id := question.ID; id != ""; {
-		run := w.show(id)
-		chain = append(chain, run.Machine)
-		next := run.Cause.Run
+		r := w.show(id)
+		chain = append(chain, r.Machine)
+		next := r.Cause.Run
 		if next == "" {
-			next = run.Parent
+			next = r.Parent
 		}
 		id = next
 	}
@@ -654,7 +654,7 @@ func TestMissingModelSecretIsNamed(t *testing.T) {
 	if len(agents) != 1 {
 		t.Fatalf("%d agent runs", len(agents))
 	}
-	if run := w.show(agents[0].ID); !strings.Contains(run.Error+run.Refused, "TEST_KEY") {
-		t.Errorf("the agent's run says %q %q", run.Error, run.Refused)
+	if r := w.show(agents[0].ID); !strings.Contains(r.Error+r.Refused, "TEST_KEY") {
+		t.Errorf("the agent's run says %q %q", r.Error, r.Refused)
 	}
 }

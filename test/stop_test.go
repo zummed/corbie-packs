@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 )
 
 // hourMachine is a statechart that waits an hour, then ends.
@@ -206,8 +206,8 @@ func TestSlackStopButtonStopsTheAnswer(t *testing.T) {
 			if got := s.posted(); len(got) != 0 {
 				t.Fatalf("after others' presses the bot posted %v", got)
 			}
-			if run := w.show(agent); run.Status != "running" {
-				t.Fatalf("after others' presses the agent is %s", run.Status)
+			if r := w.show(agent); r.Status != "running" {
+				t.Fatalf("after others' presses the agent is %s", r.Status)
 			}
 			press("3", "U1")
 			w.until("Stopped. posted", func() bool { return len(s.posted()) == 1 })
@@ -292,8 +292,8 @@ func TestStopWithABotNameOrWords(t *testing.T) {
 			w.sync(dir)
 			tg.waitFor(w, "1", "after")
 			var events []string
-			for _, run := range keyed(w, "conversation.yaml")["telegram:1:1:assistant"] {
-				for _, e := range w.own(run.ID) {
+			for _, r := range keyed(w, "conversation.yaml")["telegram:1:1:assistant"] {
+				for _, e := range w.own(r.ID) {
 					for _, ev := range e.Events {
 						if ev.Name == "stop" || ev.Name == "message" {
 							events = append(events, ev.Name)
@@ -339,11 +339,11 @@ func TestStopStartsNoConversation(t *testing.T) {
 	w.sendTo("conversation.yaml", "telegram:2:2:assistant", "stop", stop)
 	w.until("the conversation takes the stop", func() bool {
 		return slices.ContainsFunc(w.record(id), func(e client.Entry) bool {
-			return slices.ContainsFunc(e.Events, func(a instance.Arrived) bool { return a.Name == "stop" })
+			return slices.ContainsFunc(e.Events, func(a run.Arrived) bool { return a.Name == "stop" })
 		})
 	})
-	if run := w.show(id); run.Status != "running" {
-		t.Errorf("a stop ended a conversation that had answered: %s %s", run.Status, run.Error)
+	if r := w.show(id); r.Status != "running" {
+		t.Errorf("a stop ended a conversation that had answered: %s %s", r.Status, r.Error)
 	}
 }
 
@@ -360,11 +360,11 @@ func TestStopRightAfterAMessage(t *testing.T) {
 	w.sync(dir)
 	tg.waitFor(w, "1", "Stopped.")
 	cancelled(w, one(t, w, "turn"))
-	for _, run := range stubs(t, w, "assistant") {
-		cancelled(w, run.ID)
+	for _, r := range stubs(t, w, "assistant") {
+		cancelled(w, r.ID)
 	}
-	for _, run := range stubs(t, w, "hour") {
-		cancelled(w, run.ID)
+	for _, r := range stubs(t, w, "hour") {
+		cancelled(w, r.ID)
 	}
 	tg.dm(1, "hello")
 	tg.waitFor(w, "1", "ok: hello")
