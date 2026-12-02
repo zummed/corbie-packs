@@ -612,7 +612,7 @@ Who may do what
 1. Corbie's permissions apply first. A job may do only what its `allow:` says, within the ceilings, and a secret goes only to the host it is bound to.
 2. A service's secrets are set at `/my-bot/<bot>/<service>`, and a toolkit's at `/my-bot/toolkits/<name>`, so the agent's run, at `/my-bot/agents/assistant`, cannot read them.
 3. An agent is allowed only its model. Its model calls the agent's own tools, the tools of each toolkit it was offered and opened, and Corbie's tools that read blobs.
-4. A tool in the agent's `tools:`, a toolkit included, is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
+4. A tool or a toolkit in the agent's `tools:` is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
 5. A tool marked `approve: true` waits for the agent's hook, the approval, which counts a press only from someone whose scopes hold its approvers.
 
 What the packs do not defend against
