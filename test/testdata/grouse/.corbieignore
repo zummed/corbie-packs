@@ -1,4 +1,0 @@
-# What in this project is no machine: nothing runs at a path listed here, and a
-# machine may still include it. corbie add adds .packs/ when it is missing.
-.packs/
-people/scopes.yaml

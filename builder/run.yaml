@@ -8,7 +8,7 @@ input: { at: string, run: string, record: "boolean?" }
 stages:
   show:
     job:
-      client: show
+      command: show
       input: { run: "${input.run}", record: "${input.record ?? false}" }
       allow: ["runs:${input.at}"]
   read:

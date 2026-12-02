@@ -128,16 +128,16 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "remove": []any{"notes.md"}}); run.Status != "failed" || !strings.Contains(run.Error, "notes.md") {
 		t.Errorf("a change that removes an absent file ended %s: %s", run.Status, run.Error)
 	}
-	// A tree with a file that is no machine is not submitted: the change
+	// A tree with a file with a problem is not submitted: the change
 	// gives what is wrong, and the tree is as it was.
 	broken := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "write": map[string]any{"hall.yaml": "flow: hall\nstages: 3\n", "hall.js": "return 2"}})
 	if got, _ := broken.Output.(map[string]any); broken.Status != "done" || got["submitted"] != false || len(got["problems"].([]any)) != 1 || got["problems"].([]any)[0].(map[string]any)["path"] != "hall.yaml" || got["version"] != tree.Version {
-		t.Fatalf("a change to no machine ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
+		t.Fatalf("a change with a problem ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
 	}
 	quiet()
 	id, _ := w.Start(context.Background(), client.Start{At: "/house/hall"})
 	if run, err := w.Wait(context.Background(), id, interval); err != nil || run.Output != "the hall is lit" || w.version() != tree.Version {
-		t.Errorf("after a change to no machine the hall ended %+v: %v", run, err)
+		t.Errorf("after a change with a problem the hall ended %+v: %v", run, err)
 	}
 }
 

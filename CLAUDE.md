@@ -6,7 +6,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 
 - `GLOSSARY.md`: the packs' own words. Corbie's words are in Corbie's `GLOSSARY.md`.
 - `bot/`: the pack every project adds: the conversation's machines, the lookup, the approval, the question and what an agent includes. `bot/pages/` holds the packs' pages: `bot-design.txt` is the design, and `bot-project.txt` how a person or a model makes and changes a project. `README.md` is the front page on GitHub.
-- `builder/`: machines that list, read and change a tree's files and read its runs, with jobs that do a client's act, and one that gives a page of Corbie's manual.
+- `builder/`: machines that list, read and change a tree's files and read its runs, with jobs that run Corbie's commands, and one that gives a page of Corbie's manual.
 - `slack/`, `telegram/`, `gitlab/`, `jira/`: a service's pack, its listener and calls. `shared/`: the pack of scripts the others use, which `corbie add` writes with a pack whose files name `.packs/shared/`.
 - `<pack>/starter/`: a pack's starting files, a project's first files, which hold no agent and no toolkit. `BOT` in a path or a text there is the bot's name, which `corbie add --set BOT=<name>` writes, and `<service>/starter/BOT/<service>/` holds a service's router and placed calls.
 - `fixture/fixture.go`: what the tests use to make a project from the packs.
@@ -17,7 +17,7 @@ The packs are ready-made Corbie machines: the listeners and calls of Telegram, S
 - **Two ideas**: machine and toolkit. The packs ship flows, statecharts and agents, and files an agent includes (`.packs/bot/agent.yaml`, `.packs/bot/filters/model.yaml`). `people/scopes.yaml` is the one table, and only the lookup reads it. A pack ships no file it reads as configuration. Add no other idea a person must learn.
 - **The project's machines say what happens.** A router routes on a message's fields, and the conversation is the project's own file, with its stages written in it. No location is passed in a message's data.
 - **A message is one mapping**, the same from every service, given in `bot/pages/bot-design.txt`. A listener only translates between its service and that mapping, and a call takes the service's own input or the shared `{ in, text }`.
-- **A project's files hold choices; `.packs/` holds what the packs do.** `corbie add` never updates a project's file, so anything a later version may change goes in a pack, outside its `starter/`. The one exception: `corbie add` adds `.packs/` to `.corbieignore` when it lacks it. A pack's `starter/` holds this version's starting files, and `corbie add` names a project's files that differ from them.
+- **A project's files hold choices; `.packs/` holds what the packs do.** `corbie add` never updates a project's file, so anything a later version may change goes in a pack, outside its `starter/`. A pack's `starter/` holds this version's starting files, and `corbie add` names a project's files that differ from them.
 - **Nothing personal lives here.** No real name, address, ID or host goes in this repository. A person's own machines live in their own directory.
 - **The packs ship no program.** `corbie add` writes the packs into a project. Everything else is written in machines, which the person can change.
 - **A person changes nothing in `.packs/`.** `corbie add` rewrites a pack's directory there.

@@ -60,7 +60,7 @@ const helperStub = `
 
 // exampleProject makes a project with a bot on the services given, as fixture.Init
 // does, and puts testdata's files in it: the agents helper and team, the
-// toolkit messages, two people's scopes and a .corbieignore. testdata/grouse, a project of its own, is left out.
+// toolkit messages and two people's scopes. testdata/grouse, a project of its own, is left out.
 func exampleProject(dir string, services []string) error {
 	if err := fixture.Init(dir, bot, services); err != nil {
 		return err
@@ -337,7 +337,7 @@ func TestProjectReads(t *testing.T) {
 		"agents/interested.yaml": "agent: interested\ninclude: .packs/bot/filters/model.yaml\nmodel: { name: test-model, service: anthropic, secret: TEST_KEY }\n" +
 			"system:\n  - { include: .packs/bot/filters/model.yaml#system }\n  - The bot answers questions about the build.\n",
 	}
-	// Files an agent includes, and the data a script loads, are no machines.
+	// Files an agent includes, and the data a script loads, name no type.
 	unplaced := []string{
 		"bot/agent.yaml", "bot/filters/model.yaml", "shared/format.yaml", "shared/types.yaml",
 	}
@@ -382,8 +382,8 @@ func TestProjectReads(t *testing.T) {
 			t.Errorf("%s: %v", life, lifetimes[life])
 		}
 	}
-	if !reflect.DeepEqual(tree.Listed, []string{".packs/", "people/scopes.yaml"}) {
-		t.Errorf("the listed files are %q", tree.Listed)
+	if !reflect.DeepEqual(tree.NoType, []string{"people/scopes.yaml"}) {
+		t.Errorf("the files that name no type are %q", tree.NoType)
 	}
 	for _, m := range tree.Machines {
 		if m.Path == "agents/assistant.yaml" && m.Problem == nil && !reflect.DeepEqual(m.Draft.Definition.Receive, map[string][]string{"": {"conversation"}}) {
@@ -420,7 +420,7 @@ func TestInitWritesTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		".corbieignore", "AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
+		"AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
 		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml",
 		"grouse/gitlab/chat/show/ask.yaml", "grouse/gitlab/chat/show/close.yaml", "grouse/gitlab/chat/show/tell.yaml",
 		"grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
@@ -482,9 +482,8 @@ func TestNoModelInWhatAPackWrites(t *testing.T) {
 	}
 }
 
-// Adding the packs again rewrites .packs, adds to .corbieignore only the
-// line it lacks, and changes no file of the person's: a starting file they
-// changed stays changed, and one they removed stays removed.
+// Adding the packs again rewrites .packs and changes no file of the person's:
+// a starting file they changed stays changed, and one they removed stays removed.
 func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "project")
 	if err := fixture.Init(dir, "grouse", []string{"slack"}); err != nil {
@@ -492,7 +491,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	}
 	mine := "bo@example.com: { name: Bo, scopes: [ops] }\n"
 	stale := filepath.Join(dir, ".packs/bot/stale.yaml")
-	for name, text := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".corbieignore": "build/", ".packs/slack/listen.yaml": "changed", ".packs/bot/stale.yaml": "old"} {
+	for name, text := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".packs/slack/listen.yaml": "changed", ".packs/bot/stale.yaml": "old"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -508,7 +507,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, want := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".corbieignore": "build/\n.packs/\n"} {
+	for name, want := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n"} {
 		if got, _ := os.ReadFile(filepath.Join(dir, name)); string(got) != want {
 			t.Errorf("%s is now %q", name, got)
 		}
@@ -521,7 +520,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/pages/bot-project.txt")); !strings.HasPrefix(string(got), "Bot project: ") {
 		t.Errorf(".packs/bot/pages/bot-project.txt is %q, and not the page bot-project", got)
 	}
-	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{".corbieignore", "grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
+	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{"grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
 		t.Errorf("the files not as the packs start them are %v, %v", differ, err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/slack/listen.yaml")); string(got) == "changed" {

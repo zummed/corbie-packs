@@ -976,24 +976,9 @@ func TestGrouseSecurity(t *testing.T) {
 	}
 }
 
-// init on an empty directory, then on it again, lists .packs/bot/ once in
-// .corbieignore. init on grouse changes none of its files, and names those
-// that differ from the starting files: the ones the project changed.
+// init on grouse changes none of its files, and names those that differ from
+// the starting files: the ones the project changed.
 func TestGrouseInitKeepsTheProject(t *testing.T) {
-	empty := filepath.Join(t.TempDir(), "empty")
-	for range 2 {
-		if err := fixture.Init(empty, bot, []string{"slack", "gitlab"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	text, err := os.ReadFile(filepath.Join(empty, ".corbieignore"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := strings.Count("\n"+string(text), "\n.packs/\n"); n != 1 {
-		t.Errorf(".corbieignore lists .packs/bot/ %d times:\n%s", n, text)
-	}
-
 	dir := grouseCopy(t)
 	before := projectFiles(t, dir)
 	if err := fixture.Init(dir, bot, []string{"slack", "gitlab"}); err != nil {
