@@ -117,8 +117,10 @@ To update the packs, run `corbie add` in the project, with no pack named. It
 adds each pack the project holds again from where it came:
 
 1. It rewrites each pack's directory under `.packs/`.
-2. It writes each starting file that is not there and that it has not written before, so a starting file you removed stays removed, and changes no other file.
+2. It writes each starting file that is not there and that it has not written before, so a starting file you removed stays removed.
 3. It names the project's files that are not as the pack starts them.
+
+`corbie add` changes no other file of the project.
 
 A pack's starting files are the files under its `starter/` directory in
 the packs' repository. Copy what you want, then run the two commands above.
@@ -136,7 +138,7 @@ What a project holds
   AGENTS.md           the pages to read before changing the project, and the project's notes
   .packs/             the packs; corbie add rewrites a pack's directory, so change nothing there
 
-A `*.yaml` that names its type, itself or in a file it includes, has a
+A `*.yaml` that names its type, in itself or in a file it includes, has a
 location, `/my-bot/` and its path without `.yaml`, as
 `/my-bot/agents/assistant`. `people/scopes.yaml` names none, and the submit
 prints it as `no type: people/scopes.yaml`. Keep `.packs/` in git.

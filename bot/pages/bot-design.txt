@@ -10,8 +10,8 @@ What runs where
 ---------------
 
 `corbie run submit .` records the project as one tree, `/my-bot` for a
-directory named `my-bot`. Each `*.yaml` that names its type, itself or in a
-file it includes, is a machine at its path under `/my-bot`, without `.yaml`.
+directory named `my-bot`. Each `*.yaml` that names its type, in itself or in
+a file it includes, is a machine at its path under `/my-bot`, without `.yaml`.
 For a bot named `grouse` on Slack:
 
   /my-bot/grouse/slack/grouse             singleton: the router, and the pack's listener as its child run
