@@ -1,0 +1,8 @@
+# Checks .packs/jira/issue.js alone, at a project's top:
+# corbie test jira-issue.test.yaml
+test: jira-issue.js
+files:
+  - .packs/jira/issue.js
+cases:
+  checks:
+    expect: { output: 19 checks passed }

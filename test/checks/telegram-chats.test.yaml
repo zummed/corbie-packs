@@ -1,0 +1,10 @@
+# Checks .packs/telegram/chats.js alone, at a project's top:
+# corbie test telegram-chats.test.yaml
+test: telegram-chats.js
+files:
+  - .packs/telegram/chats.js
+  - .packs/telegram/text.js
+  - .packs/shared/thread.js
+cases:
+  checks:
+    expect: { output: 12 checks passed }
