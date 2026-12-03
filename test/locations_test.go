@@ -40,11 +40,11 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 	if r := w.syncAt(w.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
-	id, err := w.Start(context.Background(), client.Start{At: "/other/poke"})
+	sent, err := w.Start(context.Background(), client.Start{At: "/other/poke"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := stageErrors(t, w, id)
+	got := stageErrors(t, w, sent.Run)
 	if !strings.Contains(got["send"], "sent to /project/conversation#telegram:1:1:assistant was not delivered: /project/conversation does not receive") ||
 		!strings.Contains(got["call"], "/project/agents/assistant does not receive a call") {
 		t.Errorf("the stages failed with %q", got)
@@ -64,11 +64,11 @@ func TestAnotherClientCannotCallAService(t *testing.T) {
 	removeListener(t, dir)
 	w.sync(dir)
 	gateway := w.newClient("gateway")
-	id, err := gateway.Start(context.Background(), client.Start{At: location(bot + "/telegram/chat/post"), Input: map[string]any{"in": "1", "text": "hi"}})
+	sent, err := gateway.Start(context.Background(), client.Start{At: location(bot + "/telegram/chat/post"), Input: map[string]any{"in": "1", "text": "hi"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := gateway.Wait(context.Background(), id, interval)
+	r, err := gateway.Wait(context.Background(), sent.Run, interval)
 	if err != nil {
 		t.Fatal(err)
 	}

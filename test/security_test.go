@@ -352,11 +352,11 @@ func TestForgedSendsFromAnotherTreeAreRefused(t *testing.T) {
 	if r := w.syncAt(w.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
-	id, err := w.Start(context.Background(), client.Start{At: "/other/poke", Input: map[string]any{"question": question, "key": w.key(question)}})
+	sent, err := w.Start(context.Background(), client.Start{At: "/other/poke", Input: map[string]any{"question": question, "key": w.key(question)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := stageErrors(t, w, id)
+	got := stageErrors(t, w, sent.Run)
 	for _, stage := range []string{"answer", "passed", "converse"} {
 		if !strings.Contains(got[stage], "was not delivered") || !strings.Contains(got[stage], "does not receive") {
 			t.Errorf("the send of %s failed with %q", stage, got[stage])
@@ -400,11 +400,11 @@ func TestGatewayClientReachesNothing(t *testing.T) {
 		bot + "/telegram/chat/post", bot + "/telegram/chat/ask", bot + "/telegram/chat/status", bot + "/telegram/files/get",
 		"agents/assistant", "people/find",
 	} {
-		id, err := gateway.Start(ctx, client.Start{At: project + "/" + at, Input: map[string]any{"in": "1", "text": "hi"}})
+		sent, err := gateway.Start(ctx, client.Start{At: project + "/" + at, Input: map[string]any{"in": "1", "text": "hi"}})
 		if err != nil {
 			continue // a refused start reaches nothing
 		}
-		run, err := gateway.Wait(ctx, id, interval)
+		run, err := gateway.Wait(ctx, sent.Run, interval)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,17 +157,13 @@ func (w *world) clientValue(at, name, value string) {
 
 // taken waits for the controller's receipt of a client's set, and fails
 // the test when the set was refused.
-func (w *world) taken(message string, err error) {
+func (w *world) taken(sent client.Sent, err error) {
 	w.t.Helper()
-	var receipt *run.Receipt
 	if err == nil {
-		receipt, err = w.WaitReceipt(context.Background(), message, 0, interval)
+		_, err = sent.Wait(context.Background())
 	}
 	if err != nil {
-		w.t.Fatal(err)
-	}
-	if !receipt.Taken {
-		w.t.Fatalf("the controller refused the set: %s", receipt.Refused)
+		w.t.Fatalf("the set: %v", err)
 	}
 }
 
@@ -245,16 +242,17 @@ func (w *world) syncAt(c *client.Client, dir, at string) *run.Receipt {
 		}
 	}
 	ctx := context.Background()
-	message, err := c.Submit(ctx, tree, 0)
+	sent, err := c.Submit(ctx, tree, 0)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	receipt, err := c.WaitReceipt(ctx, message, 0, interval)
+	receipt, err := sent.Wait(ctx)
+	var refused *client.Refused
+	if errors.As(err, &refused) {
+		return refused.Receipt
+	}
 	if err != nil {
 		w.t.Fatal(err)
-	}
-	if !receipt.Taken {
-		return receipt
 	}
 	for _, id := range receipt.Tree.Cancelled {
 		if _, err := c.Wait(ctx, id, interval); err != nil {
@@ -289,11 +287,11 @@ func (w *world) at(path string) []*client.Run {
 // ID.
 func (w *world) start(path string, input any) string {
 	w.t.Helper()
-	id, err := w.Start(context.Background(), client.Start{At: location(path), Input: input})
+	sent, err := w.Start(context.Background(), client.Start{At: location(path), Input: input})
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return id
+	return sent.Run
 }
 
 // sendTo sends an event to the run of a key at a keyed location of the

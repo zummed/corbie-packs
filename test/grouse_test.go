@@ -908,11 +908,11 @@ func TestGrouseSecurity(t *testing.T) {
 	if r := g.syncAt(g.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
-	id, err := g.Start(context.Background(), client.Start{At: "/other/poke"})
+	sent, err := g.Start(context.Background(), client.Start{At: "/other/poke"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	failed = stageErrors(t, g.world, id)
+	failed = stageErrors(t, g.world, sent.Run)
 	for _, stage := range []string{"converse", "deploy", "log", "agent"} {
 		if !strings.Contains(failed[stage], "does not receive") {
 			t.Errorf("the job of %s from another tree failed with %q", stage, failed[stage])
