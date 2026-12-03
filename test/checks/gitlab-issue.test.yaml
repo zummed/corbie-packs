@@ -1,0 +1,10 @@
+# Checks .packs/gitlab/issue.js alone, at a project's top:
+# corbie test gitlab-issue.test.yaml
+test: gitlab-issue.js
+files:
+  - .packs/gitlab/issue.js
+  - .packs/shared/types.js
+  - .packs/shared/types.yaml
+cases:
+  checks:
+    expect: { output: 13 checks passed }

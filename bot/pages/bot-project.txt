@@ -28,7 +28,6 @@ Start a project
 
       Wrote these starting files:
 
-        .corbieignore
         AGENTS.md
         answers.yaml
         ballot.yaml
@@ -119,8 +118,9 @@ adds each pack the project holds again from where it came:
 
 1. It rewrites each pack's directory under `.packs/`.
 2. It writes each starting file that is not there and that it has not written before, so a starting file you removed stays removed.
-3. It adds `.packs/` to `.corbieignore` when it lacks it, and changes no other file.
-4. It names the project's files that are not as the pack starts them.
+3. It names the project's files that are not as the pack starts them.
+
+`corbie add` changes no other file of the project.
 
 A pack's starting files are the files under its `starter/` directory in
 the packs' repository. Copy what you want, then run the two commands above.
@@ -128,7 +128,6 @@ the packs' repository. Copy what you want, then run the two commands above.
 What a project holds
 --------------------
 
-  .corbieignore       what is no machine: .packs/ and people/scopes.yaml
   conversation.yaml   one run for each person in each thread, and the stages of a turn
   grouse/<service>/   the router of the bot grouse on a service, and the calls it places, each a file of one line
   people/find.yaml    the lookup: who someone is, and their scopes
@@ -139,8 +138,10 @@ What a project holds
   AGENTS.md           the pages to read before changing the project, and the project's notes
   .packs/             the packs; corbie add rewrites a pack's directory, so change nothing there
 
-A `*.yaml` that `.corbieignore` does not list has a location, `/my-bot/` and
-its path without `.yaml`, as `/my-bot/agents/assistant`. Keep `.packs/` in git.
+A `*.yaml` that names its type, in itself or in a file it includes, has a
+location, `/my-bot/` and its path without `.yaml`, as
+`/my-bot/agents/assistant`. `people/scopes.yaml` names none, and the submit
+prints it as `no type: people/scopes.yaml`. Keep `.packs/` in git.
 
 Add an agent
 ------------
@@ -240,7 +241,7 @@ To add the agent:
 - A person `people/scopes.yaml` does not hold is answered by the agent with no toolkit, and the log of that run of `people/find` names the email and the ID it looked for: `corbie run show <id> --record`.
 - The model is given `instructions:` when it opens the toolkit, and is then shown its tool as `orders_read_file`.
 - A tool written `call:` takes its description and arguments from the machine at its location, without the names its `input:` fixes, so the model never names the project. A schedule, another machine or a client can run that machine without the agent.
-- A tool inside a toolkit takes no `when:`, so `change_file`, which only some people are offered, is an entry of the agent.
+- A tool inside a toolkit takes no `when:`, so `change_file`, which only some people are offered, is a tool of the agent.
 - A toolkit's file is a machine, as is each machine in its directory, at the location its path gives, such as `toolkits/infra/restart`.
 - A tool that uses no secret is written in place in the toolkit's file, which costs one file and one run less, and runs at the agent's location. A tool that uses a secret is a machine in the toolkit's directory, called with `call:`, with the secret set at its location or the toolkit's directory, as `--at /my-bot/toolkits/infra`, so the agent's run cannot read it.
 - `change_file` has `approve: true`, so it waits for the agent's hook, the approval, until someone with `orders:approve`, who did not ask, presses yes in `#orders-team`. The channel, the scope and the wait are its `meta:`, which the hook reads as `job.meta`. A no, or no press within a day, goes back to the model as `denied`.
@@ -252,7 +253,7 @@ Common changes
 
   The bot should                                    Change
   look something up, or do something, when asked    a tool in a toolkit, and a machine in its directory when it uses a secret
-  let some people do more                           the when: of an entry in the agent's tools:, and their scopes
+  let some people do more                           the when: of a tool in the agent's tools:, and their scopes
   ask other people about one tool                   that tool's meta:
   answer in one channel with other toolkits         a second agent and conversation, and a rule in the router
   answer some messages with steps of its own        a keyed statechart, and a rule in the router
@@ -451,7 +452,7 @@ Reference
 ---------
 
   .packs/bot/pages/bot-design.txt    the runs that answer a message, what each machine takes and gives, and who may do what
-  corbie manual a-directory           how corbie run submit brings runs into line with files, and .corbieignore
+  corbie manual a-directory           how corbie run submit brings runs into line with files, and a file with no type
   corbie manual agent                 an agent's tools, toolkits and when:
   corbie manual toolkit               a toolkit's fields, and its tools
   corbie manual schedules             a machine that runs at a time

@@ -16,7 +16,7 @@
 # It gives:
 #   submitted   whether the tree was submitted
 #   problems    what is wrong with each edit that cannot be made and each file
-#               that is no machine: { path, text }
+#               with a problem: { path, text }
 #   version     the tree's version after the run
 #   missing     the secrets and values the files use that are not set
 #   untrusted   the clients the files' read: lists that the controller does not trust
@@ -42,7 +42,7 @@ input:
     remove: { type: array, items: { type: string } }
 stages:
   export:
-    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
+    job: { command: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
   build:
     job:
       script: .packs/builder/change.js
@@ -56,7 +56,7 @@ stages:
   submit:
     when: ${stages.build.output.problems.length == 0}
     job:
-      client: submit
+      command: submit
       input: { at: "${input.at}", tree: "${stages.build.output.tree}" }
       allow: ["at:${input.at}"]
 output:

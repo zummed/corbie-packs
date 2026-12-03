@@ -7,7 +7,7 @@ input: { at: string, limit: "number?" }
 stages:
   ls:
     job:
-      client: ls
+      command: ls
       input: { at: "${input.at}", limit: "${input.limit ?? 100}" }
       allow: ["runs:${input.at}"]
 output: ${stages.ls.output}

@@ -22,8 +22,8 @@ import (
 	"time"
 
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 )
 
 // headers records the Authorization and PRIVATE-TOKEN headers each request to
@@ -88,18 +88,49 @@ func everyService(t *testing.T, w *world, s *slack, gl *gitlab, j *jira) string 
 func tick(w *world, asked func() int) {
 	w.t.Helper()
 	before := asked()
-	w.until("asked again", func() bool {
-		w.set(w.now().Add(31 * time.Second))
+	poll(w, "asked again", func() bool { return asked() > before })
+}
+
+// poll waits for a condition, and meanwhile moves the clock past the timer
+// of a listener that waits on one. It moves the clock only while no
+// listener is in a round: moved while a job runs, the clock passes the
+// job's timeout.
+func poll(w *world, what string, cond func() bool) {
+	w.t.Helper()
+	var moved time.Time
+	w.until(what, func() bool {
+		if time.Since(moved) > 10*interval && timed(w) {
+			w.set(w.now().Add(31 * time.Second))
+			moved = time.Now()
+		}
 		time.Sleep(5 * interval)
-		return asked() > before
+		return cond()
 	})
+}
+
+// timed says whether a listener waits on its timer, and none is in a round.
+func timed(w *world) bool {
+	waits := false
+	for _, service := range []string{"gitlab", "jira", "slack", "telegram"} {
+		for _, r := range listenerRuns(w, service) {
+			if r.Status != "running" {
+				continue
+			}
+			states := w.show(r.ID).State.States
+			if slices.Contains(states, "reading") {
+				return false
+			}
+			waits = waits || slices.Contains(states, "waiting") || slices.Contains(states, "resting")
+		}
+	}
+	return waits
 }
 
 // logged gives what the runs of a service's listener logged, in order.
 func logged(w *world, service string) []string {
 	var out []string
-	for _, run := range listenerRuns(w, service) {
-		for _, e := range w.record(run.ID) {
+	for _, r := range listenerRuns(w, service) {
+		for _, e := range w.record(r.ID) {
 			if e.Name == "log" {
 				out = append(out, fmt.Sprint(e.Data))
 			}
@@ -114,15 +145,15 @@ func logged(w *world, service string) []string {
 func listenerRuns(w *world, service string) []*client.Run {
 	runs := w.at(router(service))
 	routers := map[string]bool{}
-	for _, run := range runs {
-		if run.Parent == "" {
-			routers[run.ID] = true
+	for _, r := range runs {
+		if r.Parent == "" {
+			routers[r.ID] = true
 		}
 	}
 	var out []*client.Run
-	for _, run := range runs {
-		if routers[run.Parent] {
-			out = append(out, run)
+	for _, r := range runs {
+		if routers[r.Parent] {
+			out = append(out, r)
 		}
 	}
 	return out
@@ -137,21 +168,21 @@ func failures(w *world) []string {
 		w.t.Fatal(err)
 	}
 	var out []string
-	for _, run := range runs {
-		if run.Status == "failed" {
-			full := w.show(run.ID)
-			out = append(out, run.Machine+": "+full.Error+full.Refused)
+	for _, r := range runs {
+		if r.Status == "failed" {
+			full := w.show(r.ID)
+			out = append(out, r.Machine+": "+full.Error+full.Refused)
 		}
-		for _, e := range w.record(run.ID) {
+		for _, e := range w.record(r.ID) {
 			for _, ev := range e.Events {
 				if ev.Name == "failed" {
 					b, _ := json.Marshal(ev.Data)
-					out = append(out, run.Machine+" job failed: "+string(b))
+					out = append(out, r.Machine+" job failed: "+string(b))
 				}
 			}
 			for _, a := range e.Asks {
-				if a.Kind == instance.AskNote || strings.Contains(strings.ToLower(a.Kind), "fail") {
-					out = append(out, run.Machine+" "+a.Kind+": "+a.Text)
+				if a.Kind == run.AskNote || strings.Contains(strings.ToLower(a.Kind), "fail") {
+					out = append(out, r.Machine+" "+a.Kind+": "+a.Text)
 				}
 			}
 		}
@@ -452,8 +483,8 @@ func TestTelegramUpdateTheListenerFailsOnIsGivenAgain(t *testing.T) {
 // translating that failed.
 func translationsFailed(w *world) int {
 	n := 0
-	for _, run := range listenerRuns(w, "telegram") {
-		for _, e := range w.record(run.ID) {
+	for _, r := range listenerRuns(w, "telegram") {
+		for _, e := range w.record(r.ID) {
 			for _, ev := range e.Events {
 				if ev.Name == "failed" && strings.HasPrefix(ev.From, "translating") {
 					n++
@@ -607,8 +638,8 @@ func TestTelegramHistoryIsBoundedInAll(t *testing.T) {
 			t.Errorf("chat %s was given %.80q", chat, got[len(got)-80:])
 		}
 	}
-	for _, run := range listenerRuns(w, "telegram") {
-		for _, e := range w.record(run.ID) {
+	for _, r := range listenerRuns(w, "telegram") {
+		for _, e := range w.record(r.ID) {
 			for _, ev := range e.Events {
 				if ev.Name == "failed" {
 					t.Errorf("the listener failed: %v", ev.Data)
@@ -843,8 +874,8 @@ func TestSlackApprovalByButtonCanBeFollowed(t *testing.T) {
 		return hello && told
 	})
 
-	sent := func(from, kind, at string) []instance.Ask {
-		var out []instance.Ask
+	sent := func(from, kind, at string) []run.Ask {
+		var out []run.Ask
 		for _, ask := range w.asked(from, kind) {
 			if ask.Location == at {
 				out = append(out, ask)
@@ -853,12 +884,12 @@ func TestSlackApprovalByButtonCanBeFollowed(t *testing.T) {
 		return out
 	}
 	router := w.kept(router("slack"))
-	conversations := sent(router, instance.AskEvent, location("conversation"))
+	conversations := sent(router, run.AskEvent, location("conversation"))
 	if len(conversations) != 1 || conversations[0].Key != "slack:D1:U2:assistant" {
 		t.Fatalf("the router sent %+v", conversations)
 	}
 	conversation := keyed(w, "conversation.yaml")["slack:D1:U2:assistant"][0].ID
-	agents := sent(conversation, instance.AskCall, location("agents/assistant"))
+	agents := sent(conversation, run.AskCall, location("agents/assistant"))
 	if len(agents) != 1 {
 		t.Fatalf("the conversation called %+v", agents)
 	}
@@ -869,11 +900,11 @@ func TestSlackApprovalByButtonCanBeFollowed(t *testing.T) {
 	// The held call is a job of the toolkit's run, a child of the agent's,
 	// and the approval is a child of that run.
 	var approval string
-	for _, run := range runs {
-		if run.Machine != "messages" {
+	for _, r := range runs {
+		if r.Machine != "messages" {
 			continue
 		}
-		inside, err := w.List(context.Background(), client.Filter{Parent: run.ID, Finished: true})
+		inside, err := w.List(context.Background(), client.Filter{Parent: r.ID, Finished: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -883,26 +914,26 @@ func TestSlackApprovalByButtonCanBeFollowed(t *testing.T) {
 			}
 		}
 	}
-	if approval == "" || len(sent(agents[0].Run, instance.AskCall, location(bot+"/slack/chat/post"))) != 1 {
-		t.Fatalf("the agent's runs are %v, and it called %+v", runs, w.asked(agents[0].Run, instance.AskCall))
+	if approval == "" || len(sent(agents[0].Run, run.AskCall, location(bot+"/slack/chat/post"))) != 1 {
+		t.Fatalf("the agent's runs are %v, and it called %+v", runs, w.asked(agents[0].Run, run.AskCall))
 	}
 	places, err := w.List(context.Background(), client.Filter{Parent: approval, Finished: true})
 	if err != nil || len(places) != 1 || places[0].Machine != "place" {
 		t.Fatalf("the approval's runs are %v: %v", places, err)
 	}
 	place := places[0].ID
-	asked := sent(place, instance.AskCall, location(bot+"/slack/chat/ask"))
+	asked := sent(place, run.AskCall, location(bot+"/slack/chat/ask"))
 	if len(asked) != 1 || w.show(asked[0].Run).Cause.Run != place {
 		t.Fatalf("the approval's record names the questions %+v", asked)
 	}
 	// The router sends the press to answers at the question's key, which
 	// sends it on to the question.
-	pressed := sent(router, instance.AskEvent, location("answers"))
+	pressed := sent(router, run.AskEvent, location("answers"))
 	if len(pressed) != 1 || pressed[0].Key != w.key(asked[0].Run) {
 		t.Fatalf("the router sent the press %+v", pressed)
 	}
 	passed := false
-	for _, ask := range w.asked(keyed(w, "answers.yaml")[pressed[0].Key][0].ID, instance.AskEvent) {
+	for _, ask := range w.asked(keyed(w, "answers.yaml")[pressed[0].Key][0].ID, run.AskEvent) {
 		passed = passed || ask.To == asked[0].Run
 	}
 	if !passed {
@@ -1006,9 +1037,8 @@ func TestGitLabRequestApprovedOnSlack(t *testing.T) {
 	w.until("Slack connected", s.connected)
 	gl.idle(w)
 	gl.comment("group/project", 7, 2, "@bot tell bob hello")
+	tick(w, gl.asked)
 	w.until("the question on Slack", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
 		for _, p := range s.posted() {
 			if p["blocks"] != nil {
 				return true
@@ -1031,11 +1061,7 @@ func TestGitLabRequestApprovedOnSlack(t *testing.T) {
 	s.send(map[string]any{"envelope_id": "p1", "type": "interactive", "payload": map[string]any{
 		"type": "block_actions", "user": map[string]any{"id": "U1"}, "actions": []any{map[string]any{"action_id": "choice-0", "value": yes}},
 	}})
-	w.until("told on GitLab", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
-		return len(gl.said()) >= 1
-	})
+	w.until("told on GitLab", func() bool { return len(gl.said()) >= 1 })
 	if got := gl.said(); got[0] != "told" {
 		t.Errorf("the issue was told %q", got)
 	}
@@ -1085,8 +1111,8 @@ func TestQuestionOnAFailingServiceFailsWithItsError(t *testing.T) {
 	w.sync(dir)
 	id := w.start("agents/asker.yaml", nil)
 	w.until("the asker ends", func() bool { return w.show(id).HasEnded() })
-	if run := w.show(id); run.Status != "failed" || !strings.Contains(run.Error, "Telegram is down") {
-		t.Fatalf("the asker is %s: %s", run.Status, run.Error)
+	if r := w.show(id); r.Status != "failed" || !strings.Contains(r.Error, "Telegram is down") {
+		t.Fatalf("the asker is %s: %s", r.Status, r.Error)
 	}
 	if got := w.show(id).Error; strings.Count(got, "Telegram is down") != 1 {
 		t.Errorf("the asker's error repeats what failed: %s", got)

@@ -16,3 +16,13 @@ run = "go vet ./..."
 [tasks.check]
 description = "Vet and test"
 depends = ["vet", "test"]
+
+[tasks.corbie-tip]
+description = "Pin corbie to the latest commit of a branch: BRANCH, by default the packs' current branch"
+run = '''
+branch="${BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
+commit=$(git ls-remote https://github.com/zummed/corbie "refs/heads/$branch" | cut -f1)
+test -n "$commit" || { echo "corbie has no branch $branch"; exit 1; }
+go get "github.com/zummed/corbie@$commit"
+go mod tidy
+'''

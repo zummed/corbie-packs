@@ -1,7 +1,7 @@
 Bot design: the runs that answer a message, what each machine takes and gives, and who may do what.
 
 The packs are ready-made Corbie machines. `corbie add` writes each pack
-into the project's `.packs/`, which `.corbieignore` lists, so none of them
+into the project's `.packs/`, whose name starts with `.`, so none of them
 has a location. The project places each one it uses with a file of one line,
 and its own machines, the routers, the conversation, the agents and their
 toolkits, say what happens to a message.
@@ -10,9 +10,9 @@ What runs where
 ---------------
 
 `corbie run submit .` records the project as one tree, `/my-bot` for a
-directory named `my-bot`. Each `*.yaml` that `.corbieignore` does not list is a
-machine at its path under `/my-bot`, without `.yaml`. For a bot named
-`grouse` on Slack:
+directory named `my-bot`. Each `*.yaml` that names its type, in itself or in
+a file it includes, is a machine at its path under `/my-bot`, without `.yaml`.
+For a bot named `grouse` on Slack:
 
   /my-bot/grouse/slack/grouse             singleton: the router, and the pack's listener as its child run
   /my-bot/conversation                    keyed <service>:<chat>:<user>:assistant: one person in one thread
@@ -135,7 +135,6 @@ from `--set BOT=<bot>` in place of `BOT`. It writes each where no file is
 there and it has not written one before. The pack `bot` starts every file
 below but those under `<bot>/<service>/`, which that service's pack starts.
 
-  .corbieignore                      .packs/ and people/scopes.yaml; corbie add adds .packs/ when missing
   conversation.yaml                  keyed: one person, one thread and the agent
   people/find.yaml                   the lookup: include: .packs/bot/people/file.yaml
   later.yaml                         a reminder; include: .packs/bot/later.yaml
@@ -387,7 +386,7 @@ An agent names each toolkit under `tools:`, as `machine: <its file>`, with a
 `when:` on the agent's input, so only a person whose scopes allow it is
 offered one. A toolkit's run is a child of the agent's, so the agent's hooks
 are for its tools' jobs. A tool written `call: <location>`, in a toolkit or
-as an entry of the agent, takes its description and arguments from that
+in the agent's `tools:`, takes its description and arguments from that
 machine and fixes any of its input. `.packs/bot/pages/bot-project.txt` shows an agent and its toolkit,
 in a directory of its own, under Add an agent.
 
@@ -613,7 +612,7 @@ Who may do what
 1. Corbie's permissions apply first. A job may do only what its `allow:` says, within the ceilings, and a secret goes only to the host it is bound to.
 2. A service's secrets are set at `/my-bot/<bot>/<service>`, and a toolkit's at `/my-bot/toolkits/<name>`, so the agent's run, at `/my-bot/agents/assistant`, cannot read them.
 3. An agent is allowed only its model. Its model calls the agent's own tools, the tools of each toolkit it was offered and opened, and Corbie's tools that read blobs.
-4. An entry of the agent's `tools:`, a toolkit or a tool, is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
+4. A tool or a toolkit in the agent's `tools:` is offered only when its `when:` holds on the agent's input, which holds the asker's scopes from the lookup.
 5. A tool marked `approve: true` waits for the agent's hook, the approval, which counts a press only from someone whose scopes hold its approvers.
 
 What the packs do not defend against
@@ -636,7 +635,7 @@ Reference
 ---------
 
   .packs/bot/pages/bot-project.txt    making a project, and the common changes
-  corbie manual a-directory            the tree, .corbieignore, and a file of one line that places a machine
+  corbie manual a-directory            the tree, a file with no type, and a file of one line that places a machine
   corbie manual machines-together      sends, calls and receive:
   corbie manual hooks                  how a held job waits for its hooks
   corbie manual agent                  an agent's tools, toolkits and when:

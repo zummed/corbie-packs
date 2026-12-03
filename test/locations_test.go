@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zummed/corbie/client"
-	"github.com/zummed/corbie/instance"
+	"github.com/zummed/corbie/run"
 )
 
 // These tests are of what a project's tree gives the packs: who may send to its
@@ -22,7 +22,7 @@ func message(text string) map[string]any { return said("1", "1", text) }
 // A run of another tree, though its client owns both, can neither send a
 // message to the conversation nor call the agent of the project: the
 // conversation receives only from the routers, and the agent only from the
-// conversation.
+// conversation. Each job fails with the refusal.
 func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
@@ -35,25 +35,19 @@ func TestAnotherTreeCannotReachTheProject(t *testing.T) {
 		stages:
 		  send: { job: { send: { to: { at: /project/conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
 		  call: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
-		  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
-		output: ${stages.after.output}
-	`, "echo.js": "return input"})
+		output: { send: "${stages.send.error}", call: "${stages.call.error}" }
+	`})
 	if r := w.syncAt(w.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
-	id, err := w.Start(context.Background(), client.Start{At: "/other/poke"})
+	sent, err := w.Start(context.Background(), client.Start{At: "/other/poke"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := w.Wait(context.Background(), id, interval)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if run.Status != "done" || !strings.Contains(fmt.Sprint(w.show(id).Output), "receive") {
-		t.Errorf("the call ended %s with %v: %s", run.Status, w.show(id).Output, run.Error)
-	}
-	if got := undelivered(w, id); len(got) != 1 || !strings.Contains(got[0], "sent to /project/conversation#telegram:1:1:assistant was not delivered") {
-		t.Errorf("the sends noted undelivered are %+v", got)
+	got := stageErrors(t, w, sent.Run)
+	if !strings.Contains(got["send"], "sent to /project/conversation#telegram:1:1:assistant was not delivered: /project/conversation does not receive") ||
+		!strings.Contains(got["call"], "/project/agents/assistant does not receive a call") {
+		t.Errorf("the stages failed with %q", got)
 	}
 	for _, path := range []string{"conversation.yaml", "agents/assistant.yaml"} {
 		if runs := w.at(path); len(runs) != 0 {
@@ -70,16 +64,16 @@ func TestAnotherClientCannotCallAService(t *testing.T) {
 	removeListener(t, dir)
 	w.sync(dir)
 	gateway := w.newClient("gateway")
-	id, err := gateway.Start(context.Background(), client.Start{At: location(bot + "/telegram/chat/post"), Input: map[string]any{"in": "1", "text": "hi"}})
+	sent, err := gateway.Start(context.Background(), client.Start{At: location(bot + "/telegram/chat/post"), Input: map[string]any{"in": "1", "text": "hi"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := gateway.Wait(context.Background(), id, interval)
+	r, err := gateway.Wait(context.Background(), sent.Run, interval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "failed" || !strings.Contains(run.Error, "receive") {
-		t.Errorf("the call ended %s: %s", run.Status, run.Error)
+	if r.Status != "failed" || !strings.Contains(r.Error, "receive") {
+		t.Errorf("the call ended %s: %s", r.Status, r.Error)
 	}
 	if runs := w.at(bot + "/telegram/chat/post.yaml"); len(runs) != 0 {
 		t.Errorf("chat/post ran: %v", runs)
@@ -124,8 +118,8 @@ func TestTapReachesOnlyAWaitingQuestion(t *testing.T) {
 	// Only the run the question opened sent anything: the first tap.
 	sent := 0
 	for _, runs := range keyed(w, "answers.yaml") {
-		for _, run := range runs {
-			sent += len(w.ownAsks(run.ID, instance.AskEvent))
+		for _, r := range runs {
+			sent += len(w.ownAsks(r.ID, run.AskEvent))
 		}
 	}
 	if sent != 1 {
@@ -156,12 +150,12 @@ func TestSecretOfAnotherTreeDoesNotReachTheProject(t *testing.T) {
 		  peek: { job: { script: ./peek.js, allow: ["secret:OTHER_TOKEN@net:example.com"] } }
 	`, "on/peek.js": "return 1"})
 	w.sync(dir)
-	run, err := w.Wait(context.Background(), w.start("on/peek.yaml", nil), interval)
+	r, err := w.Wait(context.Background(), w.start("on/peek.yaml", nil), interval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "failed" || !strings.Contains(run.Error, "OTHER_TOKEN") {
-		t.Fatalf("the run ended %s: %s", run.Status, run.Error)
+	if r.Status != "failed" || !strings.Contains(r.Error, "OTHER_TOKEN") {
+		t.Fatalf("the run ended %s: %s", r.Status, r.Error)
 	}
 }
 
@@ -187,13 +181,13 @@ func TestQuietConversationEndsAndTheNextMessageStartsAnother(t *testing.T) {
 	if len(runs) != 2 {
 		t.Fatalf("the conversations are %v", runs)
 	}
-	for _, run := range runs {
-		if run.ID != first && fmt.Sprint(w.show(run.ID).Input.(map[string]any)["text"]) != "two" {
-			t.Errorf("the new conversation's input is %v", w.show(run.ID).Input)
+	for _, r := range runs {
+		if r.ID != first && fmt.Sprint(w.show(r.ID).Input.(map[string]any)["text"]) != "two" {
+			t.Errorf("the new conversation's input is %v", w.show(r.ID).Input)
 		}
 	}
-	for _, run := range w.at("agents/assistant.yaml") {
-		if in := w.show(run.ID).Input.(map[string]any); w.texts(run)[0] == "two" && in["conversation"] != nil {
+	for _, r := range w.at("agents/assistant.yaml") {
+		if in := w.show(r.ID).Input.(map[string]any); w.texts(r)[0] == "two" && in["conversation"] != nil {
 			t.Errorf("the new conversation carried on the old: %v", in)
 		}
 	}
@@ -211,7 +205,7 @@ func TestChangedConversationFinishesWhatItDoes(t *testing.T) {
 	w.sync(dir)
 	w.tap(question.ID, "3", "yes")
 	w.until("the reply said", func() bool { return sayings(t, w)["told"] != nil })
-	if run := w.show(conversation); run.Status != "running" {
-		t.Errorf("the conversation is %s", run.Status)
+	if r := w.show(conversation); r.Status != "running" {
+		t.Errorf("the conversation is %s", r.Status)
 	}
 }

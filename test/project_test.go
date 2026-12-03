@@ -20,8 +20,8 @@ import (
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
 	"github.com/zummed/corbie/client/cli"
-	"github.com/zummed/corbie/instance"
 	llmstandin "github.com/zummed/corbie/plugin/llm/standin"
+	"github.com/zummed/corbie/run"
 )
 
 // bot is the name of the bot in every test's project.
@@ -60,7 +60,7 @@ const helperStub = `
 
 // exampleProject makes a project with a bot on the services given, as fixture.Init
 // does, and puts testdata's files in it: the agents helper and team, the
-// toolkit messages, two people's scopes and a .corbieignore. testdata/grouse, a project of its own, is left out.
+// toolkit messages and two people's scopes. testdata/grouse, a project of its own, is left out.
 func exampleProject(dir string, services []string) error {
 	if err := fixture.Init(dir, bot, services); err != nil {
 		return err
@@ -235,9 +235,9 @@ func (w *world) key(question string) string {
 // keyed gives the runs of a keyed location of the project by their key.
 func keyed(w *world, path string) map[string][]*client.Run {
 	out := map[string][]*client.Run{}
-	for _, run := range w.at(path) {
-		if run.Parent == "" {
-			out[run.Key] = append(out[run.Key], run)
+	for _, r := range w.at(path) {
+		if r.Parent == "" {
+			out[r.Key] = append(out[r.Key], r)
 		}
 	}
 	return out
@@ -247,9 +247,9 @@ func keyed(w *world, path string) map[string][]*client.Run {
 // Telegram question that wait for a tap.
 func questions(w *world) []*client.Run {
 	var out []*client.Run
-	for _, run := range w.at(bot + "/telegram/chat/ask.yaml") {
-		if run.Status == "running" && run.Timers == 1 {
-			out = append(out, run)
+	for _, r := range w.at(bot + "/telegram/chat/ask.yaml") {
+		if r.Status == "running" && r.Timers == 1 {
+			out = append(out, r)
 		}
 	}
 	return out
@@ -260,9 +260,9 @@ func (w *world) question(seen map[string]bool) *client.Run {
 	w.t.Helper()
 	var found *client.Run
 	w.until("a question", func() bool {
-		for _, run := range questions(w) {
-			if !seen[run.ID] {
-				found = run
+		for _, r := range questions(w) {
+			if !seen[r.ID] {
+				found = r
 			}
 		}
 		return found != nil
@@ -307,8 +307,8 @@ func TestAskPersonIsAnsweredByATap(t *testing.T) {
 	for _, from := range []string{"3", "1"} {
 		w.tap(question.ID, from, "yes")
 		time.Sleep(10 * interval)
-		if run := w.show(id); run.Status != "running" {
-			t.Fatalf("a tap by %s ended the asker: %+v", from, run)
+		if r := w.show(id); r.Status != "running" {
+			t.Fatalf("a tap by %s ended the asker: %+v", from, r)
 		}
 	}
 	w.tap(question.ID, "2", "no")
@@ -316,8 +316,8 @@ func TestAskPersonIsAnsweredByATap(t *testing.T) {
 	if got := w.show(id).Output; got != "no" {
 		t.Fatalf("the choice was %v", got)
 	}
-	if run := w.show(question.ID); run.Cause.Run == "" || !reflect.DeepEqual(run.Output, map[string]any{"choice": "no", "by": "bob"}) {
-		t.Errorf("the question does not name the run that called it, or gave %v: %+v", run.Output, run)
+	if r := w.show(question.ID); r.Cause.Run == "" || !reflect.DeepEqual(r.Output, map[string]any{"choice": "no", "by": "bob"}) {
+		t.Errorf("the question does not name the run that called it, or gave %v: %+v", r.Output, r)
 	}
 	w.titled(map[string][]string{"chat-ask": {"Well?"}})
 }
@@ -337,7 +337,7 @@ func TestProjectReads(t *testing.T) {
 		"agents/interested.yaml": "agent: interested\ninclude: .packs/bot/filters/model.yaml\nmodel: { name: test-model, service: anthropic, secret: TEST_KEY }\n" +
 			"system:\n  - { include: .packs/bot/filters/model.yaml#system }\n  - The bot answers questions about the build.\n",
 	}
-	// Files an agent includes, and the data a script loads, are no machines.
+	// Files an agent includes, and the data a script loads, name no type.
 	unplaced := []string{
 		"bot/agent.yaml", "bot/filters/model.yaml", "shared/format.yaml", "shared/types.yaml",
 	}
@@ -382,8 +382,8 @@ func TestProjectReads(t *testing.T) {
 			t.Errorf("%s: %v", life, lifetimes[life])
 		}
 	}
-	if !reflect.DeepEqual(tree.Listed, []string{".packs/", "people/scopes.yaml"}) {
-		t.Errorf("the listed files are %q", tree.Listed)
+	if !reflect.DeepEqual(tree.NoType, []string{"people/scopes.yaml"}) {
+		t.Errorf("the files that name no type are %q", tree.NoType)
 	}
 	for _, m := range tree.Machines {
 		if m.Path == "agents/assistant.yaml" && m.Problem == nil && !reflect.DeepEqual(m.Draft.Definition.Receive, map[string][]string{"": {"conversation"}}) {
@@ -420,7 +420,7 @@ func TestInitWritesTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		".corbieignore", "AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
+		"AGENTS.md", "answers.yaml", "ballot.yaml", "conversation.yaml",
 		"grouse/gitlab/chat/ask.yaml", "grouse/gitlab/chat/post.yaml",
 		"grouse/gitlab/chat/show/ask.yaml", "grouse/gitlab/chat/show/close.yaml", "grouse/gitlab/chat/show/tell.yaml",
 		"grouse/gitlab/files/get.yaml", "grouse/gitlab/grouse.yaml",
@@ -482,9 +482,8 @@ func TestNoModelInWhatAPackWrites(t *testing.T) {
 	}
 }
 
-// Adding the packs again rewrites .packs, adds to .corbieignore only the
-// line it lacks, and changes no file of the person's: a starting file they
-// changed stays changed, and one they removed stays removed.
+// Adding the packs again rewrites .packs and changes no file of the person's:
+// a starting file they changed stays changed, and one they removed stays removed.
 func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "project")
 	if err := fixture.Init(dir, "grouse", []string{"slack"}); err != nil {
@@ -492,7 +491,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	}
 	mine := "bo@example.com: { name: Bo, scopes: [ops] }\n"
 	stale := filepath.Join(dir, ".packs/bot/stale.yaml")
-	for name, text := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".corbieignore": "build/", ".packs/slack/listen.yaml": "changed", ".packs/bot/stale.yaml": "old"} {
+	for name, text := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".packs/slack/listen.yaml": "changed", ".packs/bot/stale.yaml": "old"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -508,7 +507,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, want := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n", ".corbieignore": "build/\n.packs/\n"} {
+	for name, want := range map[string]string{"people/scopes.yaml": mine, "grouse/slack/grouse.yaml": "# mine\n"} {
 		if got, _ := os.ReadFile(filepath.Join(dir, name)); string(got) != want {
 			t.Errorf("%s is now %q", name, got)
 		}
@@ -521,7 +520,7 @@ func TestAddAgainKeepsThePersonsFiles(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/bot/pages/bot-project.txt")); !strings.HasPrefix(string(got), "Bot project: ") {
 		t.Errorf(".packs/bot/pages/bot-project.txt is %q, and not the page bot-project", got)
 	}
-	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{".corbieignore", "grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
+	if differ, err := fixture.Differ(dir, bot); err != nil || !reflect.DeepEqual(differ, []string{"grouse/slack/grouse.yaml", "people/scopes.yaml"}) {
 		t.Errorf("the files not as the packs start them are %v, %v", differ, err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, ".packs/slack/listen.yaml")); string(got) == "changed" {
@@ -540,7 +539,7 @@ func TestAddKeepsTheProjectsOwnAgentsFile(t *testing.T) {
 	write(t, dir, map[string]string{"AGENTS.md": mine})
 	var out, said bytes.Buffer
 	args := []string{"add", filepath.Join(fixture.Root(), fixture.Bot), "--set", "BOT=" + bot, "--in", dir}
-	if status := cli.Run(context.Background(), args, strings.NewReader(""), &out, &said); status != 0 {
+	if status := cli.Run(context.Background(), cli.Commands, args, strings.NewReader(""), false, &out, &said); status != 0 {
 		t.Fatalf("corbie add ended %d:\n%s%s", status, out.String(), said.String())
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != mine {
@@ -567,9 +566,9 @@ func TestRouterSendsEachPersonToTheirConversation(t *testing.T) {
 	})
 	posted := map[string]bool{}
 	w.until("four replies posted", func() bool {
-		for _, run := range w.at(bot + "/telegram/chat/post.yaml") {
-			if run.Status == "done" {
-				input := w.show(run.ID).Input.(map[string]any)
+		for _, r := range w.at(bot + "/telegram/chat/post.yaml") {
+			if r.Status == "done" {
+				input := w.show(r.ID).Input.(map[string]any)
 				for _, line := range strings.Split(fmt.Sprint(input["text"]), "\n") {
 					posted[fmt.Sprint(input["in"], " ", line)] = true
 				}
@@ -593,11 +592,11 @@ func sayings(t *testing.T, w *world) map[string]map[string]any {
 		t.Fatal(err)
 	}
 	said := map[string]map[string]any{}
-	for _, run := range runs {
-		if !strings.HasSuffix(run.Machine, "-chat-post") {
+	for _, r := range runs {
+		if !strings.HasSuffix(r.Machine, "-chat-post") {
 			continue
 		}
-		input := w.show(run.ID).Input.(map[string]any)
+		input := w.show(r.ID).Input.(map[string]any)
 		text := input["text"].(string)
 		if said[text] == nil {
 			said[text] = map[string]any{}
@@ -620,8 +619,8 @@ func posts(t *testing.T, w *world, text string) int {
 		t.Fatal(err)
 	}
 	n := 0
-	for _, run := range runs {
-		if strings.HasSuffix(run.Machine, "-chat-post") && w.show(run.ID).Input.(map[string]any)["text"] == text {
+	for _, r := range runs {
+		if strings.HasSuffix(r.Machine, "-chat-post") && w.show(r.ID).Input.(map[string]any)["text"] == text {
 			n++
 		}
 	}
@@ -669,11 +668,32 @@ const oneMessage = `
 	return {}
 `
 
+// stageErrors waits for a flow to end done, and gives the errors in its
+// output, a mapping of each stage's name to that stage's error.
+func stageErrors(t *testing.T, w *world, id string) map[string]string {
+	t.Helper()
+	run, err := w.Wait(context.Background(), id, interval)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := w.show(id).Output.(map[string]any)
+	if run.Status != "done" || out == nil {
+		t.Fatalf("%s ended %s: %s", run.Machine, run.Status, run.Error)
+	}
+	errs := map[string]string{}
+	for stage, e := range out {
+		if e != nil {
+			errs[stage] = fmt.Sprint(e)
+		}
+	}
+	return errs
+}
+
 // undelivered gives what a run's record notes of the events it sent that were
 // not delivered.
 func undelivered(w *world, id string) []string {
 	var out []string
-	for _, ask := range w.asked(id, instance.AskNote) {
+	for _, ask := range w.asked(id, run.AskNote) {
 		if strings.Contains(ask.Text, "was not delivered") {
 			out = append(out, ask.Text)
 		}

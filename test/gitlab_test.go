@@ -138,11 +138,8 @@ func TestGitLabLosesNothingWhenItFails(t *testing.T) {
 	gl.failing = 2
 	gl.mu.Unlock()
 	gl.comment("group/project", 7, 2, "@bot while it fails")
-	w.until("the answer", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
-		return len(gl.said()) > 0
-	})
+	poll(w, "the comment heard", func() bool { return len(listened(w, "message")) > 0 })
+	w.until("the answer", func() bool { return len(gl.said()) > 0 })
 	tick(w, gl.asked)
 	tick(w, gl.asked)
 	quiet()
@@ -662,11 +659,7 @@ func TestGitLabWithNoSiteNamesTheValue(t *testing.T) {
 	}
 	w.until("the router cancelled", func() bool { return w.show(r).Status == "cancelled" })
 	w.sync(dir)
-	w.until("GitLab asked once the value is set", func() bool {
-		w.set(w.now().Add(31 * time.Second))
-		time.Sleep(5 * interval)
-		return gl.asked() > 0
-	})
+	poll(w, "GitLab asked once the value is set", func() bool { return gl.asked() > 0 })
 }
 
 // A project with no GITLAB_TOKEN: the listener fails naming the secret, and

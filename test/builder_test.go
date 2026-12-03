@@ -64,7 +64,7 @@ func builderWorld(t *testing.T) (*world, string) {
 // version gives the version of the tree /house.
 func (w *world) version() string {
 	w.t.Helper()
-	tree, err := w.Export(context.Background(), "/house", 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -106,15 +106,15 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 		t.Fatalf("the tree is at %s after the change, which gave %v", now, got["version"])
 	}
 	for _, at := range []string{"/house/hall", "/house/stairs"} {
-		id, err := w.Start(context.Background(), client.Start{At: at})
+		sent, err := w.Start(context.Background(), client.Start{At: at})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run, err := w.Wait(context.Background(), id, interval); err != nil || run.Output != "the hall is lit" && at == "/house/hall" || run.Status != "done" {
+		if run, err := w.Wait(context.Background(), sent.Run, interval); err != nil || run.Output != "the hall is lit" && at == "/house/hall" || run.Status != "done" {
 			t.Errorf("after the change %s ended %+v: %v", at, run, err)
 		}
 	}
-	tree, err := w.Export(context.Background(), "/house", 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0)
 	if err != nil || len(tree.Files) != 4 || tree.Files["notes.md"] != nil || string(tree.Files["logo.bin"]) != "\xff\xfe\x00" ||
 		!strings.HasPrefix(string(tree.Files["hall.yaml"]), "# The hall's light.\n") {
 		t.Fatalf("the tree now holds %v: %v", slices.Sorted(mapKeys(tree.Files)), err)
@@ -128,16 +128,16 @@ func TestBuilderReadsAndChangesATree(t *testing.T) {
 	if run := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "remove": []any{"notes.md"}}); run.Status != "failed" || !strings.Contains(run.Error, "notes.md") {
 		t.Errorf("a change that removes an absent file ended %s: %s", run.Status, run.Error)
 	}
-	// A tree with a file that is no machine is not submitted: the change
+	// A tree with a file with a problem is not submitted: the change
 	// gives what is wrong, and the tree is as it was.
 	broken := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": tree.Version, "write": map[string]any{"hall.yaml": "flow: hall\nstages: 3\n", "hall.js": "return 2"}})
 	if got, _ := broken.Output.(map[string]any); broken.Status != "done" || got["submitted"] != false || len(got["problems"].([]any)) != 1 || got["problems"].([]any)[0].(map[string]any)["path"] != "hall.yaml" || got["version"] != tree.Version {
-		t.Fatalf("a change to no machine ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
+		t.Fatalf("a change with a problem ended %s with %v: %s", broken.Status, broken.Output, broken.Error)
 	}
 	quiet()
-	id, _ := w.Start(context.Background(), client.Start{At: "/house/hall"})
-	if run, err := w.Wait(context.Background(), id, interval); err != nil || run.Output != "the hall is lit" || w.version() != tree.Version {
-		t.Errorf("after a change to no machine the hall ended %+v: %v", run, err)
+	sent, _ := w.Start(context.Background(), client.Start{At: "/house/hall"})
+	if run, err := w.Wait(context.Background(), sent.Run, interval); err != nil || run.Output != "the hall is lit" || w.version() != tree.Version {
+		t.Errorf("after a change with a problem the hall ended %+v: %v", run, err)
 	}
 }
 
@@ -151,14 +151,14 @@ func TestBuilderEditsAFile(t *testing.T) {
 	edit := func(path, find, replace string) map[string]any {
 		return map[string]any{"file": path, "find": find, "replace": replace}
 	}
-	before, _ := w.Export(context.Background(), "/house", 0, interval)
+	before, _ := w.Export(context.Background(), "/house", 0)
 	changed := w.ended("builder/change.yaml", map[string]any{"at": "/house", "from": version,
 		"write": map[string]any{"stairs.js": `return "the stairs are dark"`},
 		"edit":  []any{edit("hall.yaml", "# The hall's light.", "# The light of the hall."), edit("hall.yaml", "light of", "lamp of"), edit("stairs.js", "dark", "lit")}})
 	if got, _ := changed.Output.(map[string]any); changed.Status != "done" || got["submitted"] != true {
 		t.Fatalf("the edits ended %s with %v: %s", changed.Status, changed.Output, changed.Error)
 	}
-	after, _ := w.Export(context.Background(), "/house", 0, interval)
+	after, _ := w.Export(context.Background(), "/house", 0)
 	if was, now := string(before.Files["hall.yaml"]), string(after.Files["hall.yaml"]); now != strings.Replace(was, "# The hall's light.", "# The lamp of the hall.", 1) || now == was {
 		t.Errorf("the edited hall.yaml is %q", now)
 	}
@@ -227,7 +227,7 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 	if r := w.syncAt(w.Client, house, "/house"); r.Taken || !strings.Contains(r.Refused, "differs in 1") || !strings.Contains(r.Refused, "corbie run diff /house "+house) {
 		t.Fatalf("the directory's submit gave %+v", r)
 	}
-	tree, err := w.Export(context.Background(), "/house", 0, interval)
+	tree, err := w.Export(context.Background(), "/house", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,10 +241,11 @@ func TestDirectorySubmitsAfterTheBuilderOnceExported(t *testing.T) {
 // record.
 func TestBuilderReadsRuns(t *testing.T) {
 	w, _ := builderWorld(t)
-	id, err := w.Start(context.Background(), client.Start{At: "/house/hall"})
+	sent, err := w.Start(context.Background(), client.Start{At: "/house/hall"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := sent.Run
 	if _, err := w.Wait(context.Background(), id, interval); err != nil {
 		t.Fatal(err)
 	}

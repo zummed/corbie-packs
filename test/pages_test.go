@@ -15,10 +15,10 @@ import (
 // examples gives the files a page shows: each block indented four spaces that
 // starts with a line "# <path>", as the path and the file's text. The label
 // is the whole first line, after "# ". A path is a machine, a script, a text
-// an agent includes, or .corbieignore.
+// an agent includes, or a table a machine reads.
 type example struct{ label, path, text string }
 
-var starts = regexp.MustCompile(`^    # ([\w./-]+\.(?:yaml|js|md)|\.corbieignore)(.*)$`)
+var starts = regexp.MustCompile(`^    # ([\w./-]+\.(?:yaml|js|md))(.*)$`)
 
 func examples(t *testing.T, page string) []example {
 	t.Helper()
@@ -51,7 +51,7 @@ func examples(t *testing.T, page string) []example {
 
 // Every file the pages show, written into a project with a bot on every
 // service, reads as Corbie reads a project: each *.yaml is a machine with no
-// problem, but one .corbieignore lists, which is no machine. A file labelled
+// problem, but people/scopes.yaml, which names no type. A file labelled
 // with the path of a starting file is that file, without its comments.
 func TestEveryExampleFileReads(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "project")
@@ -105,11 +105,12 @@ func TestEveryExampleFileReads(t *testing.T) {
 		}
 	}
 	for _, path := range shown {
-		listed := slices.ContainsFunc(tree.Listed, func(l string) bool {
-			return l == path || strings.HasSuffix(l, "/") && strings.HasPrefix(path, l)
-		})
-		if machine := strings.HasSuffix(path, ".yaml") && !listed; machines[path] != machine {
-			t.Errorf("the pages show %s, which Corbie reads as a machine: %v, and is listed in .corbieignore: %v", path, machines[path], listed)
+		table := path == "people/scopes.yaml"
+		if machine := strings.HasSuffix(path, ".yaml") && !table; machines[path] != machine {
+			t.Errorf("the pages show %s, which Corbie reads as a machine: %v", path, machines[path])
+		}
+		if table && !slices.Contains(tree.NoType, path) {
+			t.Errorf("the pages show %s, which names a type", path)
 		}
 	}
 }

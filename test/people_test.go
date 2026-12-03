@@ -7,8 +7,11 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zummed/corbie/client"
 )
 
 // found runs the lookup of a project with this table and input, and gives its
@@ -77,12 +80,25 @@ func TestLookupOfAnEmptyTable(t *testing.T) {
 	}
 }
 
-// A table that is not one fails every lookup, saying where: a line YAML cannot
-// read by its number, and a row that is not { name, scopes } by its email,
-// whoever is looked up.
+// A table YAML cannot read is a problem the submit names by its line. A table
+// that is not { name, scopes } rows fails every lookup, saying where: a row by
+// its email, whoever is looked up.
 func TestLookupRefusesAMalformedTable(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "project")
+	if err := exampleProject(dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	table := "ana@acme.example: { name: Ana }\nbo@acme.example: name: Bo\n"
+	write(t, dir, map[string]string{"people/scopes.yaml": table})
+	tree, err := client.ReadTree(dir, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(tree.Machines, func(m *client.Machine) bool { return m.Path == "people/scopes.yaml" })
+	if i < 0 || !strings.Contains(fmt.Sprint(tree.Machines[i].Problem), "line 2") {
+		t.Errorf("the submit does not name line 2 of people/scopes.yaml")
+	}
 	for _, c := range []struct{ table, want string }{
-		{"ana@acme.example: { name: Ana }\nbo@acme.example: name: Bo\n", "line 2"},
 		{"ana@acme.example: { name: Ana }\nbo@acme.example: { name: Bo, scopes: infra:read }\n", "the row of bo@acme.example is not"},
 		{"bo@acme.example: [infra:read]\n", "the row of bo@acme.example is not"},
 		{"bo@acme.example: { name: Bo, scope: [infra:read] }\n", "the row of bo@acme.example is not"},

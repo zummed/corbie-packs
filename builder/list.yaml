@@ -8,7 +8,7 @@ description: Lists the files of a tree, with the tree's version.
 input: { at: string }
 stages:
   export:
-    job: { client: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
+    job: { command: export, input: { at: "${input.at}" }, allow: ["at:${input.at}"] }
   list:
     job:
       script: .packs/builder/list.js

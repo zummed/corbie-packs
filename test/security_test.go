@@ -5,7 +5,6 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -321,8 +320,8 @@ func TestAnswerFromAnAgentIsDropped(t *testing.T) {
 // A run of another tree of the same client, allowed to send anywhere, can reach
 // nothing in the project: an answer to a waiting question, sent to it or to
 // `answers` at its key, a message to a conversation, and calls of the lookup,
-// the question, chat/post and the agent are each refused, and the question
-// still waits.
+// the question, chat/post and the agent each fail their job with the refusal,
+// and the question still waits.
 func TestForgedSendsFromAnotherTreeAreRefused(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
@@ -341,37 +340,32 @@ func TestForgedSendsFromAnotherTreeAreRefused(t *testing.T) {
 		  asking: { job: { call: /project/grouse/telegram/chat/ask, input: { in: "1", text: "Your password?", choices: ["ok"], approvers: x } } }
 		  say: { job: { call: /project/grouse/telegram/chat/post, input: { in: "1", text: "phish" } } }
 		  agent: { job: { call: /project/agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
-		  after:
-		    follows: [answer, passed, converse]
-		    when: "${stages.lookup.failed && stages.asking.failed && stages.say.failed && stages.agent.failed}"
-		    job: { script: ./echo.js, input: { lookup: "${stages.lookup.error}", ask: "${stages.asking.error}", say: "${stages.say.error}", agent: "${stages.agent.error}", reached: "${stages.lookup.output}" } }
-		output: ${stages.after.output}
-	`, "echo.js": "return input"})
+		output:
+		  answer: ${stages.answer.error}
+		  passed: ${stages.passed.error}
+		  converse: ${stages.converse.error}
+		  lookup: ${stages.lookup.error}
+		  asking: ${stages.asking.error}
+		  say: ${stages.say.error}
+		  agent: ${stages.agent.error}
+	`})
 	if r := w.syncAt(w.Client, other, "/other"); !r.Taken {
 		t.Fatalf("the tree /other was refused: %s", r.Refused)
 	}
-	id, err := w.Start(context.Background(), client.Start{At: "/other/poke", Input: map[string]any{"question": question, "key": w.key(question)}})
+	sent, err := w.Start(context.Background(), client.Start{At: "/other/poke", Input: map[string]any{"question": question, "key": w.key(question)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := w.Wait(context.Background(), id, interval)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, _ := w.show(id).Output.(map[string]any)
-	if run.Status != "done" || out == nil {
-		t.Fatalf("the poke ended %s: %s", run.Status, run.Error)
-	}
-	for _, call := range []string{"lookup", "ask", "say", "agent"} {
-		if e := fmt.Sprint(out[call]); !strings.Contains(e, "receive") {
-			t.Errorf("the call of %s gave %q", call, e)
+	got := stageErrors(t, w, sent.Run)
+	for _, stage := range []string{"answer", "passed", "converse"} {
+		if !strings.Contains(got[stage], "was not delivered") || !strings.Contains(got[stage], "does not receive") {
+			t.Errorf("the send of %s failed with %q", stage, got[stage])
 		}
 	}
-	if out["reached"] != nil {
-		t.Errorf("lookup gave another tree %v", out["reached"])
-	}
-	if got := undelivered(w, id); len(got) != 3 {
-		t.Errorf("the sends noted undelivered are %q", got)
+	for _, stage := range []string{"lookup", "asking", "say", "agent"} {
+		if !strings.Contains(got[stage], "does not receive a call") {
+			t.Errorf("the call of %s failed with %q", stage, got[stage])
+		}
 	}
 	if run := w.show(asker); run.Status != "running" {
 		t.Errorf("a forged answer ended the question: %v", w.show(asker).Output)
@@ -406,11 +400,11 @@ func TestGatewayClientReachesNothing(t *testing.T) {
 		bot + "/telegram/chat/post", bot + "/telegram/chat/ask", bot + "/telegram/chat/status", bot + "/telegram/files/get",
 		"agents/assistant", "people/find",
 	} {
-		id, err := gateway.Start(ctx, client.Start{At: project + "/" + at, Input: map[string]any{"in": "1", "text": "hi"}})
+		sent, err := gateway.Start(ctx, client.Start{At: project + "/" + at, Input: map[string]any{"in": "1", "text": "hi"}})
 		if err != nil {
 			continue // a refused start reaches nothing
 		}
-		run, err := gateway.Wait(ctx, id, interval)
+		run, err := gateway.Wait(ctx, sent.Run, interval)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -640,8 +634,8 @@ func TestSlackPressOfALayoutButtonDoesNotStopTheListener(t *testing.T) {
 
 // A router takes events only from its listener. An answer to a waiting
 // question, and a message in another person's name, sent to the router from
-// a machine under agents/ are noted as undelivered: the question still waits,
-// and no conversation starts.
+// a machine under agents/ each fail their job: the question still waits, and
+// no conversation starts.
 func TestARouterTakesNoSendFromALocation(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
@@ -656,6 +650,7 @@ func TestARouterTakesNoSendFromALocation(t *testing.T) {
 			stages:
 			  answer: { job: { send: { to: { at: grouse/telegram/grouse }, event: answer, data: { service: telegram, question: "${input.question}", user: "2", name: bob, choice: "yes" } } } }
 			  message: { job: { send: { to: { at: grouse/telegram/grouse }, event: message, data: { service: telegram, text: hi, chat: "2", user: "2", name: bob, place: dm, answers: "2:1" } } } }
+			output: { answer: "${stages.answer.error}", message: "${stages.message.error}" }
 		`,
 	})
 	removeListener(t, dir)
@@ -663,14 +658,10 @@ func TestARouterTakesNoSendFromALocation(t *testing.T) {
 	asker := w.start("agents/asker.yaml", nil)
 	question := w.question(map[string]bool{})
 	forger := w.start("agents/forger.yaml", map[string]any{"question": question.ID})
-	w.until("the forger done", func() bool { return w.show(forger).Status == "done" })
-	got := undelivered(w, forger)
-	if len(got) != 2 {
-		t.Fatalf("the sends noted undelivered are %q", got)
-	}
-	for _, note := range got {
-		if !strings.Contains(note, "sent to /project/grouse/telegram/grouse was not delivered") {
-			t.Errorf("a note names another location: %q", note)
+	got := stageErrors(t, w, forger)
+	for _, stage := range []string{"answer", "message"} {
+		if !strings.Contains(got[stage], "sent to /project/grouse/telegram/grouse was not delivered") {
+			t.Errorf("the send of %s failed with %q", stage, got[stage])
 		}
 	}
 	time.Sleep(10 * interval)
@@ -689,8 +680,8 @@ func TestARouterTakesNoSendFromALocation(t *testing.T) {
 // machine addresses by its ID at the router's location; without its own
 // receive: it would take the send, and send it on to the router as if from
 // Telegram. An answer to a waiting question, and a message in another
-// person's name, sent to the listener from a machine under agents/ are noted
-// as undelivered: the question still waits, and no conversation starts.
+// person's name, sent to the listener from a machine under agents/ each fail
+// their job: the question still waits, and no conversation starts.
 func TestAListenerTakesNoSendFromALocation(t *testing.T) {
 	tg := newTelegram(t)
 	w := newWorld(t)
@@ -703,6 +694,7 @@ func TestAListenerTakesNoSendFromALocation(t *testing.T) {
 			stages:
 			  answer: { job: { send: { to: { at: grouse/telegram/grouse, run: "${input.listener}" }, event: answer, data: { service: telegram, question: "${input.question}", user: "1", name: Alice, choice: "yes" } } } }
 			  message: { job: { send: { to: { at: grouse/telegram/grouse, run: "${input.listener}" }, event: message, data: { service: telegram, text: hi, chat: "2", user: "2", name: Bob, place: dm, answers: "2:1" } } } }
+			output: { answer: "${stages.answer.error}", message: "${stages.message.error}" }
 		`,
 	})
 	w.sync(dir)
@@ -718,14 +710,10 @@ func TestAListenerTakesNoSendFromALocation(t *testing.T) {
 	asker := w.start("agents/asker.yaml", nil)
 	question := w.question(map[string]bool{})
 	forger := w.start("agents/forger.yaml", map[string]any{"listener": listener, "question": question.ID})
-	w.until("the forger done", func() bool { return w.show(forger).Status == "done" })
-	got := undelivered(w, forger)
-	if len(got) != 2 {
-		t.Fatalf("the sends noted undelivered are %q", got)
-	}
-	for _, note := range got {
-		if !strings.Contains(note, "/project/grouse/telegram/grouse does not receive") {
-			t.Errorf("a note gives another reason: %q", note)
+	got := stageErrors(t, w, forger)
+	for _, stage := range []string{"answer", "message"} {
+		if !strings.Contains(got[stage], "was not delivered: /project/grouse/telegram/grouse does not receive") {
+			t.Errorf("the send of %s failed with %q", stage, got[stage])
 		}
 	}
 	time.Sleep(10 * interval)
@@ -763,8 +751,8 @@ func TestMalformedTapDoesNotStopTheListener(t *testing.T) {
 // A machine of the project's own tree that is not a router cannot send a
 // message to the conversation, which receives only from the routers, and
 // cannot call the agent, which receives only from the conversation, though
-// its own allow: names both. So a person's scopes reach the agent only as the
-// lookup gave them.
+// its own allow: names both: each job fails with the refusal. So a person's
+// scopes reach the agent only as the lookup gave them.
 func TestOnlyARouterReachesTheConversationAndOnlyTheConversationTheAgent(t *testing.T) {
 	w := newWorld(t)
 	dir := copyStarter(t)
@@ -777,22 +765,15 @@ func TestOnlyARouterReachesTheConversationAndOnlyTheConversationTheAgent(t *test
 			stages:
 			  send: { job: { send: { to: { at: conversation, key: "telegram:1:1:assistant" }, event: message, data: { service: telegram, text: hi, chat: "1", user: "1", place: dm } } } }
 			  call: { job: { call: agents/assistant, input: { messages: [{ text: hi }], medium: telegram, asker: { name: alice, email: alice@example.com, scopes: [messages] } } } }
-			  after: { when: "${stages.call.failed}", job: { script: ./echo.js, input: "${stages.call.error}" } }
-			output: ${stages.after.output}
+			output: { send: "${stages.send.error}", call: "${stages.call.error}" }
 		`,
-		"on/echo.js": "return input",
 	})
 	w.sync(dir)
 	id := w.start("on/poke.yaml", nil)
-	run, err := w.Wait(context.Background(), id, interval)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if run.Status != "done" || !strings.Contains(fmt.Sprint(w.show(id).Output), "receive") {
-		t.Errorf("the call ended %s with %v: %s", run.Status, w.show(id).Output, run.Error)
-	}
-	if got := undelivered(w, id); len(got) != 1 || !strings.Contains(got[0], "sent to /project/conversation#telegram:1:1:assistant was not delivered") {
-		t.Errorf("the sends noted undelivered are %q", got)
+	got := stageErrors(t, w, id)
+	if !strings.Contains(got["send"], "sent to /project/conversation#telegram:1:1:assistant was not delivered: /project/conversation does not receive") ||
+		!strings.Contains(got["call"], "/project/agents/assistant does not receive a call") {
+		t.Errorf("the stages failed with %q", got)
 	}
 	for _, path := range []string{"conversation.yaml", "agents/assistant.yaml"} {
 		if runs := w.at(path); len(runs) != 0 {

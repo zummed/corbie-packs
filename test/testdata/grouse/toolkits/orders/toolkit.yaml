@@ -1,5 +1,5 @@
 # The orders app. read_file fixes the project, so the model reads no other
-# repository. The tool that changes a file is an entry of the agent, offered
+# repository. The tool that changes a file is a tool of the agent, offered
 # to a person whose scopes hold orders:write.
 toolkit: orders
 description: The orders app. How it is deployed, and its settings.
