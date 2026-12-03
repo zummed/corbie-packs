@@ -183,7 +183,7 @@ func (w *world) corbie(args ...string) string {
 	w.t.Helper()
 	ctx := context.Background()
 	dir := w.t.TempDir()
-	to, err := store.Open(filepath.Join(dir, "store"))
+	to, err := store.Open(filepath.Join(dir, "store"), store.Proof{})
 	if err != nil {
 		w.t.Fatal(err)
 	}
