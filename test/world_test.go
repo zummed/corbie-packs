@@ -188,14 +188,14 @@ func (w *world) corbie(args ...string) string {
 		w.t.Fatal(err)
 	}
 	from := w.mem.As(store.Party{Kind: store.Owner})
-	listed, err := from.List(ctx, "")
+	listed, err := from.List(ctx, "", 0)
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	for _, l := range listed {
 		value, _, err := from.Read(ctx, l.Name)
 		if err == nil {
-			_, err = to.Write(ctx, l.Name, value, store.Overwrite)
+			_, err = to.Write(ctx, l.Name, bytes.NewReader(value), store.Overwrite)
 		}
 		if err != nil {
 			w.t.Fatal(err)

@@ -18,8 +18,8 @@ github.com/google/pprof v0.0.0-20230207041349-798e818bf904 h1:4/hN5RUoecvl+RmJRE
 github.com/google/pprof v0.0.0-20230207041349-798e818bf904/go.mod h1:uglQLonpP8qtYCYyzA+8c/9qtqgA3qsXGYqCPKARAFg=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 h1:KRzFb2m7YtdldCEkzs6KqmJw4nqEVZGK7IN2kJkjTuQ=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.2/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
-github.com/zummed/corbie v0.49.1-0.20261203130451-7d17523f72f1 h1:RV/0DGyAL/6A1Liyn3iMBzWpdhG9xtus72N5Mmyqc2Y=
-github.com/zummed/corbie v0.49.1-0.20261203130451-7d17523f72f1/go.mod h1:ehe8RfL8lIo2CqMQbTW+ZxU6h7WMv37UJiQg1R2HG9g=
+github.com/zummed/corbie v0.49.1-0.20261203142540-bbe91f5a9078 h1:NdftIZu7xw8PZM1PFBLupw4JZ3zrAUEix82v5ziImbw=
+github.com/zummed/corbie v0.49.1-0.20261203142540-bbe91f5a9078/go.mod h1:ehe8RfL8lIo2CqMQbTW+ZxU6h7WMv37UJiQg1R2HG9g=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/crypto v0.57.0 h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M=
