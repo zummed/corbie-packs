@@ -539,7 +539,7 @@ func TestAddKeepsTheProjectsOwnAgentsFile(t *testing.T) {
 	write(t, dir, map[string]string{"AGENTS.md": mine})
 	var out, said bytes.Buffer
 	args := []string{"add", filepath.Join(fixture.Root(), fixture.Bot), "--set", "BOT=" + bot, "--in", dir}
-	if status := cli.Run(context.Background(), cli.Commands, args, strings.NewReader(""), &out, &said); status != 0 {
+	if status := cli.Run(context.Background(), cli.Commands, args, strings.NewReader(""), false, &out, &said); status != 0 {
 		t.Fatalf("corbie add ended %d:\n%s%s", status, out.String(), said.String())
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != mine {

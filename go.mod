@@ -4,7 +4,7 @@ go 1.27.1
 
 require (
 	github.com/coder/websocket v1.8.15
-	github.com/zummed/corbie v0.49.1-0.20261203101730-21af543a0088
+	github.com/zummed/corbie v0.49.1-0.20261203105320-930dac94190b
 	go.yaml.in/yaml/v3 v3.0.5
 )
 
