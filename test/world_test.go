@@ -32,10 +32,7 @@ import (
 
 // The test binary stands in for the process a runner starts for a job.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == runner.JobArg {
-		runner.JobMain()
-		return
-	}
+	role.Main()
 	os.Exit(m.Run())
 }
 
@@ -91,7 +88,7 @@ func newWorldAs(t *testing.T, name string) *world {
 	c.Now, c.AnyRunner = w.now, true
 	w.controller = c
 	r := runner.New(runnerID, runner.Served{Controller: ctl.Card, Ceiling: ceiling, Store: as(store.Runner, runnerID.Name)})
-	r.Now, r.Command = w.now, []string{os.Args[0], runner.JobArg}
+	r.Now = w.now
 	w.me = me
 	w.Client = client.New(me, ctl.Card, as(store.Client, me.Name))
 	w.Client.Now = w.now
