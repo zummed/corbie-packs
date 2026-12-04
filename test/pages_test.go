@@ -129,6 +129,9 @@ func TestEveryPageIsWrittenAsCorbiesAre(t *testing.T) {
 		if strings.Contains(page.Text, "\n## ") || strings.Contains(page.Text, "|---") || strings.Contains(page.Text, "\n```yaml") {
 			t.Errorf("%s holds Markdown", page.Name)
 		}
+		if v := regexp.MustCompile(`\bv\d+\.\d+\.\d+\b`).FindString(page.Text); v != "" {
+			t.Errorf("%s names the release %s: write <tag>", page.Name, v)
+		}
 	}
 }
 

@@ -21,12 +21,13 @@ const problems = []
 for (const edit of input.edit) {
   const was = text(edit.file)
   const at = was === null || edit.find === "" ? -1 : was.indexOf(edit.find)
+  const problem = (text) => problems.push({ path: edit.file, text })
   if (was === null) {
-    problems.push({ path: edit.file, text: "the tree holds no file at this path to edit: write a new file with `write`" })
+    problem("the tree holds no file at this path to edit: write a new file with `write`")
   } else if (at < 0) {
-    problems.push({ path: edit.file, text: "the text to find is not in the file: read the file again, and give the text exactly" })
+    problem("the text to find is not in the file: read the file again, and give the text exactly")
   } else if (was.indexOf(edit.find, at + 1) >= 0) {
-    problems.push({ path: edit.file, text: "the text to find is in the file more than once: give more of the text around it" })
+    problem("the text to find is in the file more than once: give more of the text around it")
   } else {
     files[edit.file] = was.slice(0, at) + edit.replace + was.slice(at + edit.find.length)
   }

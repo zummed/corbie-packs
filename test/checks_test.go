@@ -2,9 +2,11 @@ package test
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/zummed/corbie-packs/fixture"
 	"github.com/zummed/corbie/client"
@@ -44,5 +46,29 @@ func TestChecks(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A line of a pack's JavaScript or YAML is at most 100 characters.
+func TestLinesAreShort(t *testing.T) {
+	err := filepath.WalkDir(fixture.Root(), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && strings.HasPrefix(d.Name(), ".") {
+			return filepath.SkipDir
+		}
+		if ext := filepath.Ext(path); d.IsDir() || ext != ".js" && ext != ".yaml" {
+			return nil
+		}
+		for i, line := range strings.Split(readFile(t, "", path), "\n") {
+			if n := utf8.RuneCountInString(line); n > 100 {
+				t.Errorf("%s:%d is %d characters", path, i+1, n)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

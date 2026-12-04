@@ -1,5 +1,6 @@
 [tools]
 go = "1.27.1"
+golangci-lint = "2.15.0"
 
 [env]
 CGO_ENABLED = "0"
@@ -13,9 +14,21 @@ run = "go test -gcflags=all=-d=checkptr ./..."
 description = "Vet the module"
 run = "go vet ./..."
 
+[tasks.lint]
+description = "Lint the module with golangci-lint: errcheck, errorlint, forbidigo and staticcheck, as .golangci.yml sets"
+run = "golangci-lint run --allow-serial-runners ./..."
+
+[tasks.fmt]
+description = "Format the module as lint checks it, with golangci-lint's gofmt"
+run = "golangci-lint fmt ./..."
+
+[tasks.hooks]
+description = "Make git check the format before a commit and run check before a push, as .githooks holds them"
+run = "git config core.hooksPath .githooks"
+
 [tasks.check]
-description = "Vet and test"
-depends = ["vet", "test"]
+description = "Vet, lint and test"
+depends = ["vet", "lint", "test"]
 
 [tasks.corbie-tip]
 description = "Pin corbie to the latest commit of a branch: BRANCH, by default the packs' current branch"

@@ -37,7 +37,8 @@ function flat(value, path) {
     return value.flatMap((item, i) => flat(item, `${path}.${i + 1}`))
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return [[path, short(typeof value === "string" && value !== "" ? value : JSON.stringify(value))]]
+    const plain = typeof value === "string" && value !== ""
+    return [[path, short(plain ? value : JSON.stringify(value))]]
   }
   return Object.entries(value).flatMap(([key, inner]) => flat(inner, path ? `${path}.${key}` : key))
 }
