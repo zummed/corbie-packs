@@ -62,7 +62,7 @@ Before writing anything a reader sees, read `WRITING.md` of the Corbie repositor
 ## Working on the code
 
 - Run Go through mise, which pins the version: `mise exec -- go …`. `mise run check` vets, lints and tests.
-- In a new clone, run `mise run hooks`: git then runs `mise run lint` before a commit and `mise run check` before a push.
+- In a new clone, run `mise run hooks`: git then checks the format before a commit and `mise run check` before a push.
 - Pure Go, no cgo. Tests need no network, no container, no key and no model: they run a whole Corbie in the test's process with a stand-in model.
 - Until version 1, nothing is kept backwards compatible.
 
