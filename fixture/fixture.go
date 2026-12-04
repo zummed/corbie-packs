@@ -3,6 +3,7 @@
 package fixture
 
 import (
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -76,14 +77,21 @@ func Starting(bot string) map[string]string {
 	out := map[string]string{}
 	for _, name := range append([]string{Bot}, Services()...) {
 		from := filepath.Join(Root(), name, "starter")
-		filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				text, _ := os.ReadFile(path)
-				rel, _ := filepath.Rel(from, path)
-				out[strings.ReplaceAll(filepath.ToSlash(rel), botWord, bot)] = strings.ReplaceAll(string(text), botWord, bot)
+		err := filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
 			}
-			return err
+			text, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(from, path)
+			out[strings.ReplaceAll(filepath.ToSlash(rel), botWord, bot)] = strings.ReplaceAll(string(text), botWord, bot)
+			return nil
 		})
+		if err != nil {
+			panic(err)
+		}
 	}
 	return out
 }
@@ -95,7 +103,7 @@ func Differ(dir, bot string) ([]string, error) {
 	var out []string
 	for _, rel := range slices.Sorted(maps.Keys(starting)) {
 		mine, err := os.ReadFile(filepath.Join(dir, rel))
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
